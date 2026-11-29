@@ -38,6 +38,26 @@ function establishCookieSession() {
 function broadcastSessionChange() {
 	localStorage.setItem(generationKey, crypto.randomUUID());
 }
+let credentialTransition: string | undefined;
+export function requireProtectedSessionReady() {
+	if (credentialTransition === sessionIdentity())
+		throw new ConnectError(
+			"Your access key is being replaced. Try this read after the new session is ready.",
+			Code.Canceled,
+		);
+}
+export function endCredentialTransition(identity: string) {
+	if (credentialTransition === identity) credentialTransition = undefined;
+}
+/** Retire in-flight request identities before root pauses queries and replaces a credential. */
+export function beginCredentialTransition(
+	identity = sessionIdentity(),
+): string {
+	requireCurrentSession(identity);
+	broadcastSessionChange();
+	credentialTransition = sessionIdentity();
+	return credentialTransition;
+}
 window.addEventListener("storage", (event) => {
 	if (event.key !== generationKey) return;
 	// Invalidate request identities immediately, before React starts recovery.
@@ -48,7 +68,8 @@ const authInterceptor: Interceptor = (next) => async (request) => {
 	const token = sessionStorage.getItem(key)?.trim();
 	const identity = sessionIdentity();
 	const publicRequest = request.method.name === "GetSetupStatus";
-	if (token && !isCookieSession(token))
+	if (!publicRequest) requireProtectedSessionReady();
+	if (!publicRequest && token && !isCookieSession(token))
 		request.header.set("Authorization", `Bearer ${token}`);
 	request.header.set("X-Office-CSRF", "1");
 	try {
@@ -174,6 +195,124 @@ export async function bootstrapAdmin(payload: {
 }
 export async function login(email: string, password: string) {
 	return createBrowserSession("/auth/login", { email, password });
+}
+function rotationObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function positiveExpiry(value: unknown): number | undefined {
+	if (typeof value !== "number" && typeof value !== "string") return undefined;
+	const expiry = Number(value);
+	return Number.isFinite(expiry) && expiry > 0 ? expiry : undefined;
+}
+
+/** Rotate only the current AI principal, transitioning to an HttpOnly cookie at headers. */
+export async function rotateOwnBrowserKey(
+	expectedMemberId: string,
+	identity: string,
+) {
+	requireCurrentSession(identity);
+	if (!expectedMemberId.trim())
+		throw new Error("The current AI member is required.");
+	const token = sessionStorage.getItem(key)?.trim();
+	const headers = new Headers({ "X-Office-CSRF": "1" });
+	if (token && !isCookieSession(token))
+		headers.set("Authorization", `Bearer ${token}`);
+	let activated: ReturnType<typeof cookieChanged> | undefined;
+	try {
+		const response = await fetch("/auth/rotate-key", {
+			method: "POST",
+			credentials: "same-origin",
+			headers,
+		});
+		if (!response.ok) {
+			requireCurrentSession(identity);
+			if (response.status === 401) {
+				invalidateSession(token);
+				throw new ConnectError(sessionExpiredMessage, Code.Unauthenticated);
+			}
+			let detail = `Key rotation failed (${response.status}).`;
+			try {
+				const body: unknown = await response.json();
+				if (rotationObject(body)) {
+					const value = body.message ?? body.error;
+					if (typeof value === "string" && value.trim()) detail = value;
+				}
+			} catch {
+				/* Keep a readable failure if the error body is unavailable. */
+			}
+			requireCurrentSession(identity);
+			throw new ConnectError(detail, Code.Unknown);
+		}
+		// Set-Cookie has already changed the shared credential. Even stale success
+		// must reconcile that change before attempting to read or trust the body.
+		activated = cookieChanged(identity, true);
+		requireCurrentSession(activated.identity);
+		const body: unknown = await response.json();
+		requireCurrentSession(activated.identity);
+		const user =
+			rotationObject(body) && rotationObject(body.user) ? body.user : undefined;
+		const savedKey =
+			rotationObject(body) && rotationObject(body.key) ? body.key : undefined;
+		const expiresAt = rotationObject(body)
+			? positiveExpiry(body.expiresAt)
+			: undefined;
+		const keyExpiresAt = savedKey
+			? positiveExpiry(savedKey.expiresAt)
+			: undefined;
+		if (
+			!rotationObject(body) ||
+			!user ||
+			user.id !== expectedMemberId ||
+			user.kind !== "agent" ||
+			user.status !== "active" ||
+			typeof user.name !== "string" ||
+			typeof user.role !== "string" ||
+			!savedKey ||
+			typeof savedKey.id !== "string" ||
+			!savedKey.id.trim() ||
+			savedKey.memberId !== expectedMemberId ||
+			(savedKey.revoked !== undefined && savedKey.revoked !== false) ||
+			typeof body.secret !== "string" ||
+			!body.secret.trim() ||
+			!expiresAt ||
+			!keyExpiresAt
+		)
+			throw new Error(
+				"The rotation response does not confirm the current AI member, active key and one-time secret.",
+			);
+		return {
+			user: {
+				id: expectedMemberId,
+				name: user.name,
+				role: user.role,
+				kind: "agent" as const,
+				status: "active" as const,
+			},
+			key: {
+				id: savedKey.id,
+				memberId: expectedMemberId,
+				revoked: false as const,
+				expiresAt: keyExpiresAt,
+			},
+			secret: body.secret,
+			expiresAt,
+			sessionId: activated.token,
+			identity: activated.identity,
+		};
+	} catch (error) {
+		// Never pair a changed cookie with the old UI account after malformed JSON
+		// or a mismatched receipt. Root will recover through the session endpoint.
+		if (activated && activated.identity === sessionIdentity()) {
+			sessionStorage.removeItem(key);
+			announceSession("changed");
+		}
+		if (
+			!activated &&
+			!(error instanceof ConnectError && error.code === Code.Unauthenticated)
+		)
+			requireCurrentSession(identity);
+		throw error;
+	}
 }
 export async function logout() {
 	const identity = sessionIdentity();

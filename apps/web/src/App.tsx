@@ -1,35 +1,38 @@
-import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	Link,
 	useMatches,
+	useBlocker,
 	useNavigate,
 	useSearch,
 } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
-import * as v from "valibot";
+import { useEffect, useId, useRef, useState } from "react";
 import ActionIcon from "./ActionIcon";
 import {
 	bootstrapAdmin,
 	type Customer,
 	getSetupStatus,
 	getWorkspace,
-	listAgentKeys,
-	listRoles,
 	login,
 	logout,
 	type Member,
 	recoverBrowserSession,
-	revokeAgentKey,
-	rotateAgentKey,
+	type SettingsInput,
 	saveCustomer,
 	saveMember,
 	saveProfile,
 	saveSettings,
 	sessionChangedEvent,
 	sessionExpiredMessage,
-	type Workspace,
 } from "./api";
+import {
+	beginCredentialTransition,
+	endCredentialTransition,
+	rotateOwnBrowserKey,
+	requireCurrentSession,
+	sessionIdentity,
+} from "./api/browser";
+import AuthScreen from "./auth/AuthPage";
 import { customerSearch } from "./customers/search";
 import CustomerWorkspace from "./customers/Workspace";
 import Files from "./Files";
@@ -44,7 +47,8 @@ import RecordEditor, {
 	type RecordDraft as RecordEditorDraft,
 } from "./records/RecordDialog";
 import Reports from "./reports/Workspace";
-import { useSourceAnchor } from "./SourceLink";
+import RolesScreen from "./settings/Roles";
+import SettingsWorkspace from "./settings/Workspace";
 import { socialSearch } from "./social/search";
 import SocialWorkspace from "./social/Workspace";
 import { matchesMemberQuery, teamSearch } from "./team/search";
@@ -63,47 +67,9 @@ import { WorkspaceShell } from "./workspace/WorkspaceShell";
 
 type SaveInput =
 	| { kind: "member"; value: Member }
-	| { kind: "customer"; value: Customer }
-	| { kind: "settings"; value: Workspace["settings"] };
+	| { kind: "customer"; value: Customer };
 type RecordKind = "member" | "customer";
 type CreateKind = RecordKind | "post" | "project" | "notification";
-const themes = [
-	"light",
-	"dark",
-	"cupcake",
-	"bumblebee",
-	"emerald",
-	"corporate",
-	"synthwave",
-	"retro",
-	"cyberpunk",
-	"valentine",
-	"halloween",
-	"garden",
-	"forest",
-	"aqua",
-	"lofi",
-	"pastel",
-	"fantasy",
-	"wireframe",
-	"black",
-	"luxury",
-	"dracula",
-	"cmyk",
-	"autumn",
-	"business",
-	"acid",
-	"lemonade",
-	"night",
-	"coffee",
-	"winter",
-	"dim",
-	"nord",
-	"sunset",
-	"caramellatte",
-	"abyss",
-	"silk",
-];
 const tokenKey = "office-office-session";
 const initialTheme = localStorage.getItem("office-office-theme") || "light";
 export default function App() {
@@ -118,6 +84,15 @@ export default function App() {
 	const teamContext = page === "team" ? teamSearch(routeSearch) : undefined;
 	const profileTitle = useId();
 	const [profileBusy, setProfileBusy] = useState(false);
+	const [keyTransitionBusy, setKeyTransitionBusy] = useState(false);
+	const keyTransition = useRef(false);
+	const [keyTransitionError, setKeyTransitionError] = useState("");
+	useBlocker({
+		disabled: !keyTransitionBusy,
+		withResolver: false,
+		shouldBlockFn: () => keyTransition.current,
+		enableBeforeUnload: () => keyTransition.current,
+	});
 	const [sessionToken, setSessionToken] = useState(() => {
 		const stored = sessionStorage.getItem(tokenKey) || "";
 		return stored.startsWith("cookie:") ? "" : stored;
@@ -132,7 +107,18 @@ export default function App() {
 	const [recoveryAttempt, setRecoveryAttempt] = useState(0);
 	const [signOutError, setSignOutError] = useState("");
 	const [theme, setTheme] = useState(initialTheme);
-	const [secretToReveal, setSecretToReveal] = useState("");
+	const [secretToReveal, setSecretToReveal] = useState<{
+		secret: string;
+		identity: string;
+		principalId: string;
+	}>();
+	const principal = useRef<{ id?: string; role?: string }>({});
+	const pendingSecrets = useRef(
+		new Map<
+			string,
+			{ secret: string; identity: string; principalId?: string }
+		>(),
+	);
 	const queryClient = useQueryClient();
 	useEffect(() => {
 		let active = true;
@@ -165,7 +151,8 @@ export default function App() {
 		const changed = (event: Event) => {
 			recoveryVersion++;
 			setSessionToken("");
-			setSecretToReveal("");
+			setSecretToReveal(undefined);
+			pendingSecrets.current.clear();
 			void queryClient.cancelQueries();
 			queryClient.clear();
 			if ((event as CustomEvent<string>).detail === "expired") {
@@ -194,7 +181,7 @@ export default function App() {
 	const workspace = useQuery({
 		queryKey: ["workspace"],
 		queryFn: () => getWorkspace(),
-		enabled: !!sessionToken && !checkingSession,
+		enabled: !!sessionToken && !checkingSession && !keyTransitionBusy,
 		retry: false,
 	});
 	const sessionMutation = useMutation({
@@ -214,7 +201,7 @@ export default function App() {
 				? login(payload.email, payload.password)
 				: bootstrapAdmin(payload),
 		onSuccess: (session) => {
-			setSecretToReveal("");
+			setSecretToReveal(undefined);
 			setSignOutError("");
 			setSessionNotice("");
 			setRecoveryError("");
@@ -235,6 +222,107 @@ export default function App() {
 		}
 	}, [data?.settings.defaultTheme]);
 	const me = data?.currentUser;
+	principal.current = { id: me?.id, role: me?.role };
+	useEffect(() => {
+		if (
+			secretToReveal &&
+			(secretToReveal.identity !== sessionIdentity() ||
+				secretToReveal.principalId !== me?.id ||
+				me?.role !== "admin")
+		)
+			setSecretToReveal(undefined);
+	}, [secretToReveal, me?.id, me?.role]);
+	function revealSecret(secret: string, identity: string) {
+		if (
+			identity !== sessionIdentity() ||
+			principal.current.role !== "admin" ||
+			!principal.current.id
+		)
+			return;
+		setSecretToReveal({ secret, identity, principalId: principal.current.id });
+	}
+	async function rotateSelf() {
+		if (
+			keyTransition.current ||
+			!me ||
+			me.kind !== "agent" ||
+			me.role !== "admin"
+		)
+			return;
+		const memberId = me.id;
+		const original = sessionIdentity();
+		keyTransition.current = true;
+		setKeyTransitionBusy(true);
+		setKeyTransitionError("");
+		setSecretToReveal(undefined);
+		let identity = original;
+		let barrier: string | undefined;
+		let confirmed = false;
+		try {
+			// Let React disable protected observers before replacing the credential.
+			await new Promise<void>((resolve) =>
+				requestAnimationFrame(() => resolve()),
+			);
+			requireCurrentSession(original);
+			identity = beginCredentialTransition(original);
+			barrier = identity;
+			const receipt = await rotateOwnBrowserKey(memberId, identity);
+			identity = receipt.identity;
+			confirmed = true;
+			requireCurrentSession(identity);
+			await queryClient.cancelQueries();
+			requireCurrentSession(identity);
+			setSessionToken(receipt.sessionId);
+			const ownsAdminReceipt =
+				receipt.user.role === "admin" &&
+				principal.current.id === memberId &&
+				principal.current.role === "admin";
+			if (ownsAdminReceipt) {
+				// A confirmed key receipt is independent of the following fallible read.
+				setSecretToReveal({
+					secret: receipt.secret,
+					identity,
+					principalId: memberId,
+				});
+				queryClient.removeQueries({
+					predicate: (query) => query.queryKey[0] !== "workspace",
+				});
+			} else {
+				queryClient.clear();
+			}
+			const fresh = await queryClient.fetchQuery({
+				queryKey: ["workspace"],
+				queryFn: () => getWorkspace(),
+				retry: false,
+				staleTime: 0,
+			});
+			requireCurrentSession(identity);
+			if (
+				fresh.currentUser.id !== memberId ||
+				fresh.currentUser.role !== "admin"
+			)
+				setSecretToReveal(undefined);
+		} catch (cause) {
+			if (identity === sessionIdentity())
+				setKeyTransitionError(
+					confirmed
+						? `Your key was rotated and the new session was established, but the workspace could not be refreshed. ${cause instanceof Error ? cause.message : "Refresh the workspace to continue."}`
+						: `${cause instanceof Error ? cause.message : "The key rotation could not be confirmed."} A key may already have been replaced. Check your session before another explicit rotation.`,
+				);
+		} finally {
+			if (barrier) endCredentialTransition(barrier);
+			keyTransition.current = false;
+			setKeyTransitionBusy(false);
+		}
+	}
+	async function persistSettings(value: SettingsInput) {
+		const identity = sessionIdentity();
+		const receipt = await saveSettings(value);
+		requireCurrentSession(identity);
+		await queryClient.invalidateQueries({ queryKey: ["workspace"] });
+		requireCurrentSession(identity);
+		return receipt.settings;
+	}
 	const canManageTeam = me?.role === "admin";
 	const canWrite = (area: string) =>
 		!!data?.permissions.includes(`${area}:write`);
@@ -279,7 +367,7 @@ export default function App() {
 		setSessionToken("");
 		setSessionNotice("");
 		void routerNavigate({ to: "/" });
-		setSecretToReveal("");
+		setSecretToReveal(undefined);
 		void queryClient.cancelQueries();
 		queryClient.clear();
 	}
@@ -398,14 +486,33 @@ export default function App() {
 		mutationFn: async (payload: SaveInput) => {
 			const token = sessionStorage.getItem(tokenKey);
 			const origin = window.location.pathname + window.location.search;
+			const identity = sessionIdentity();
 			const result = await (payload.kind === "member"
 				? saveMember(payload.value)
-				: payload.kind === "customer"
-					? saveCustomer(payload.value)
-					: saveSettings(payload.value));
-			return { result, token, origin };
+				: saveCustomer(payload.value));
+			const receiptId = crypto.randomUUID();
+			if ("secret" in result && result.secret) {
+				pendingSecrets.current.set(receiptId, {
+					secret: result.secret,
+					identity,
+					principalId: principal.current.id,
+				});
+				return {
+					result: { ...result, secret: "" },
+					token,
+					origin,
+					identity,
+					receiptId,
+				};
+			}
+			return { result, token, origin, identity, receiptId };
 		},
-		onSuccess: async ({ result, token, origin }, submitted) => {
+		onSuccess: async (
+			{ result, token, origin, identity, receiptId },
+			submitted,
+		) => {
+			const secretReceipt = pendingSecrets.current.get(receiptId);
+			pendingSecrets.current.delete(receiptId);
 			if (
 				!token ||
 				token !== sessionToken ||
@@ -492,9 +599,11 @@ export default function App() {
 				});
 			}
 			if (token !== sessionStorage.getItem(tokenKey)) return;
-			if (result && "secret" in result && result.secret) {
-				setSecretToReveal(result.secret);
-			}
+			if (
+				secretReceipt?.principalId === principal.current.id &&
+				secretReceipt?.identity === identity
+			)
+				revealSecret(secretReceipt.secret, identity);
 		},
 	});
 
@@ -520,7 +629,7 @@ export default function App() {
 		);
 	if (setup.data?.needsSetup && !sessionToken)
 		return (
-			<AuthPage
+			<AuthScreen
 				mode="setup"
 				demoMode={setup.data.demoMode}
 				persistentStorage={setup.data.persistentStorage}
@@ -540,7 +649,7 @@ export default function App() {
 		);
 	if (!sessionToken)
 		return (
-			<AuthPage
+			<AuthScreen
 				mode="login"
 				demoMode={setup.data?.demoMode ?? false}
 				persistentStorage={setup.data?.persistentStorage ?? false}
@@ -561,7 +670,7 @@ export default function App() {
 				<Loading label="Opening your office…" />
 			</div>
 		);
-	if (workspace.isError && !(page === "social" && data))
+	if (workspace.isError && !(["social", "settings"].includes(page) && data))
 		return (
 			<FullError
 				message={signOutError || workspace.error.message}
@@ -738,7 +847,9 @@ export default function App() {
 				sample={data.demoMode}
 				member={me}
 				commands={commands}
-				notifications={<NotificationBell workspace={data} />}
+				notifications={
+					keyTransitionBusy ? undefined : <NotificationBell workspace={data} />
+				}
 				primaryAction={primaryAction}
 				onSettings={() => navigate("settings")}
 				onSignOut={signOut}
@@ -769,7 +880,7 @@ export default function App() {
 						}
 					/>
 				)}
-				{page === "roles" && <RolesPage />}
+				{page === "roles" && <RolesScreen />}
 				{page === "notifications" && <Notifications workspace={data} />}
 				{page === "files" && <Files workspace={data} />}
 				{page === "customers" && (
@@ -804,29 +915,29 @@ export default function App() {
 					/>
 				)}
 				{page === "settings" && (
-					<Settings
-						data={data}
-						members={data.members}
-						demoMode={data.demoMode}
-						persistentStorage={data.persistentStorage}
-						canManage={canManageTeam}
+					<SettingsWorkspace
+						workspace={data}
 						theme={theme}
 						onTheme={updateTheme}
-						onSave={(value) => mutation.mutate({ kind: "settings", value })}
+						onSave={persistSettings}
 						onSaveProfile={saveSelfProfile}
-						onSecret={(secret, token) => {
-							if (
-								token &&
-								token === sessionToken &&
-								token === sessionStorage.getItem(tokenKey)
-							) {
-								setSecretToReveal(secret);
-							}
-						}}
+						onRevealSecret={revealSecret}
+						onRotateSelf={rotateSelf}
+						credentialBusy={keyTransitionBusy}
+						readError={workspaceReadError}
 					/>
 				)}
 			</WorkspaceShell>
 
+			{keyTransitionError && <Notice>{keyTransitionError}</Notice>}
+			{keyTransitionBusy && (
+				<Dialog labelledBy="key-transition-heading" busy onClose={() => {}}>
+					<div className="modal-box">
+						<h2 id="key-transition-heading">Rotating your access key</h2>
+						<Loading label="Establishing your new session" />
+					</div>
+				</Dialog>
+			)}
 			{recordEditor && (
 				<RecordEditor
 					key={`${recordEditor.kind}:${recordEditor.initial?.id ?? "new"}`}
@@ -859,12 +970,15 @@ export default function App() {
 					</div>
 				</Dialog>
 			)}
-			{secretToReveal && (
-				<SecretReveal
-					secret={secretToReveal}
-					onClose={() => setSecretToReveal("")}
-				/>
-			)}
+			{secretToReveal &&
+				secretToReveal.identity === sessionIdentity() &&
+				secretToReveal.principalId === me.id &&
+				me.role === "admin" && (
+					<SecretReveal
+						secret={secretToReveal.secret}
+						onClose={() => setSecretToReveal(undefined)}
+					/>
+				)}
 		</div>
 	);
 }
@@ -960,675 +1074,5 @@ function FullError({
 				</div>
 			</section>
 		</main>
-	);
-}
-
-function AuthPage({
-	mode,
-	demoMode,
-	persistentStorage,
-	busy,
-	error,
-	onSubmit,
-}: {
-	mode: "setup" | "login";
-	demoMode: boolean;
-	persistentStorage: boolean;
-	busy: boolean;
-	error?: string;
-	onSubmit: (value: {
-		name?: string;
-		email: string;
-		password: string;
-		workspaceName?: string;
-		loadDemoData?: boolean;
-	}) => void;
-}) {
-	const [formError, setFormError] = useState("");
-	const [loadDemoData, setLoadDemoData] = useState(demoMode);
-	const form = useForm({
-		defaultValues: {
-			name: "",
-			workspaceName: "My office",
-			email: "",
-			password: "",
-			confirm: "",
-		},
-		onSubmit: async ({ value }) => {
-			if (mode === "setup" && value.password !== value.confirm) {
-				setFormError("Passwords do not match.");
-				return;
-			}
-			setFormError("");
-			onSubmit(mode === "setup" ? { ...value, loadDemoData } : value);
-		},
-	});
-	const field = (
-		name: "name" | "workspaceName" | "email" | "password" | "confirm",
-		label: string,
-		type = "text",
-		required = true,
-	) => (
-		<form.Field
-			key={name}
-			name={name}
-			validators={{
-				onBlur: ({ value }) => {
-					if (name === "email") {
-						const result = v.safeParse(v.pipe(v.string(), v.email()), value);
-						return result.success ? undefined : "Enter a valid email address.";
-					}
-					const minimum =
-						name === "password" || name === "confirm"
-							? mode === "setup"
-								? 12
-								: 1
-							: required
-								? 1
-								: 0;
-					const result = v.safeParse(
-						v.pipe(v.string(), v.minLength(minimum), v.maxLength(160)),
-						value,
-					);
-					return result.success
-						? undefined
-						: name === "password" || name === "confirm"
-							? "Use at least 12 characters."
-							: "This field is required.";
-				},
-			}}
-		>
-			{(f) => (
-				<label className="form-control w-full">
-					<span className="label-text mb-2 font-medium">{label}</span>
-					<input
-						className="input input-bordered w-full"
-						type={type}
-						autoComplete={
-							type === "password"
-								? mode === "login"
-									? "current-password"
-									: "new-password"
-								: name === "email"
-									? "email"
-									: "name"
-						}
-						value={f.state.value}
-						onBlur={f.handleBlur}
-						onChange={(e) => f.handleChange(e.target.value)}
-						aria-invalid={f.state.meta.errors.length > 0}
-					/>
-					{f.state.meta.errors[0] && (
-						<span className="label-text-alt mt-1 text-error">
-							{String(f.state.meta.errors[0])}
-						</span>
-					)}
-				</label>
-			)}
-		</form.Field>
-	);
-	return (
-		<main className="grid min-h-screen bg-base-200 lg:grid-cols-[minmax(0,1fr)_minmax(420px,0.9fr)]">
-			<section className="hidden flex-col justify-between bg-primary p-12 text-primary-content lg:flex">
-				<div className="flex items-center gap-3">
-					<span className="grid size-12 place-items-center rounded-xl border border-primary-content/30 text-xl font-semibold">
-						oo
-					</span>
-					<b className="text-xl">office office</b>
-				</div>
-				<div className="max-w-xl">
-					<p className="mb-4 text-sm uppercase tracking-[.2em] opacity-70">
-						A calmer way to work together
-					</p>
-					<h1 className="text-5xl font-semibold leading-tight">
-						Keep the work visible. Keep the day human.
-					</h1>
-					<p className="mt-6 text-lg opacity-75">
-						One shared place for your people, customers, projects, and plans.
-					</p>
-				</div>
-				<p className="text-sm opacity-60">A shared office workspace</p>
-			</section>
-			<section className="grid place-items-center p-5 sm:p-10">
-				<div className="w-full max-w-md">
-					<div className="mb-8 flex items-center gap-3 lg:hidden">
-						<span className="grid size-11 place-items-center rounded-xl bg-primary text-xl text-primary-content">
-							oo
-						</span>
-						<b className="text-lg">office office</b>
-					</div>
-					<div className="card border border-base-300 bg-base-100 shadow-sm">
-						<div className="card-body gap-5 p-6 sm:p-9">
-							<div>
-								<div className="badge badge-primary badge-outline mb-4">
-									{mode === "setup" ? "First time setup" : "Welcome back"}
-								</div>
-								<h2 className="text-3xl font-semibold">
-									{mode === "setup" ? "Create your office" : "Sign in"}
-								</h2>
-								<p className="mt-2 text-base-content/65">
-									{mode === "setup"
-										? "Set up your administrator account and workspace."
-										: "Use your office account to continue."}
-								</p>
-							</div>
-							{!persistentStorage && (
-								<div className="alert border border-warning/20 bg-warning/10 text-sm">
-									<ActionIcon name="info" />
-									<span>
-										This in-memory workspace resets when the server restarts.
-									</span>
-								</div>
-							)}
-							{persistentStorage && (
-								<div className="alert border border-info/20 bg-info/10 text-sm">
-									<ActionIcon name="info" />
-									<span>
-										Workspace records are saved in SQLite. External connectors
-										and social posting are not available yet.
-									</span>
-								</div>
-							)}
-							{(error || formError) && (
-								<div role="alert" className="alert alert-error text-sm">
-									{error || formError}
-								</div>
-							)}
-							<form
-								onSubmit={(e) => {
-									e.preventDefault();
-									e.stopPropagation();
-									void form.handleSubmit();
-								}}
-								className="grid gap-4"
-							>
-								{mode === "setup" && (
-									<>
-										{field("name", "Your name")}
-										{field("workspaceName", "Workspace name")}
-										<div className="flex items-start gap-3 rounded-box border border-base-300 p-3">
-											<input
-												id="bootstrap-sample-data"
-												type="checkbox"
-												className="checkbox checkbox-primary"
-												checked={loadDemoData}
-												disabled={busy}
-												aria-describedby="bootstrap-sample-data-help"
-												onChange={(event) =>
-													setLoadDemoData(event.target.checked)
-												}
-											/>
-											<div>
-												<label
-													htmlFor="bootstrap-sample-data"
-													className="block cursor-pointer font-semibold"
-												>
-													Start with sample office data
-												</label>
-												<p
-													id="bootstrap-sample-data-help"
-													className="text-sm text-base-content/65"
-												>
-													Creates sample teammates, customers, projects, boards,
-													tasks and a research report. No invitations or posts
-													are sent.
-												</p>
-											</div>
-										</div>
-									</>
-								)}
-								{field("email", "Email address", "email")}
-								{field("password", "Password", "password")}
-								{mode === "setup" &&
-									field("confirm", "Confirm password", "password")}
-								<button className="btn btn-primary mt-2" disabled={busy}>
-									{busy && (
-										<span className="loading loading-spinner loading-sm" />
-									)}
-									{mode === "setup" ? "Create workspace" : "Sign in"}
-								</button>
-							</form>
-							<p className="text-center text-sm text-base-content/55">
-								Your account is managed by this workspace.
-							</p>
-						</div>
-					</div>
-				</div>
-			</section>
-		</main>
-	);
-}
-
-function PageTitle({
-	eyebrow,
-	heading,
-	description,
-	action,
-}: {
-	eyebrow: string;
-	heading: string;
-	description: string;
-	action?: ReactNode;
-}) {
-	return (
-		<div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-			<div>
-				<p className="text-sm font-semibold uppercase tracking-wider text-base-content/50">
-					{eyebrow}
-				</p>
-				<h2 className="mt-1 text-xl font-semibold">{heading}</h2>
-				<p className="mt-1 text-base text-base-content/65">{description}</p>
-			</div>
-			{action}
-		</div>
-	);
-}
-function RolesPage() {
-	const roles = useQuery({
-		queryKey: ["roles"],
-		queryFn: () => listRoles(),
-		retry: false,
-	});
-	return (
-		<>
-			<p className="workspace-intro">
-				Roles are fixed presets. Humans and AI users share the same permissions,
-				and AI keys inherit their user’s role.
-			</p>
-			{roles.isPending && (
-				<div className="py-4">
-					<Loading label="Loading roles" />
-				</div>
-			)}
-			{roles.isError && (
-				<div role="alert" className="alert alert-error">
-					Could not load roles: {roles.error.message}
-				</div>
-			)}
-			{roles.data && (
-				<div className="overflow-x-auto rounded-box border border-base-300 bg-base-100">
-					<table className="table">
-						<caption className="sr-only">
-							Permissions assigned to each fixed role
-						</caption>
-						<thead>
-							<tr>
-								<th>Role</th>
-								<th>Description</th>
-								<th>Permissions</th>
-							</tr>
-						</thead>
-						<tbody>
-							{roles.data.roles.map((role) => (
-								<tr key={role.id}>
-									<th scope="row" className="capitalize">
-										{role.name}
-									</th>
-									<td>{role.description}</td>
-									<td>
-										<div className="flex max-w-xl flex-wrap gap-1">
-											{role.permissions.map((permission) => (
-												<span
-													className="badge badge-outline badge-sm"
-													key={permission}
-												>
-													{permission}
-												</span>
-											))}
-										</div>
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-			)}
-		</>
-	);
-}
-
-function Settings({
-	data,
-	members,
-	demoMode,
-	persistentStorage,
-	canManage,
-	theme,
-	onTheme,
-	onSave,
-	onSaveProfile,
-	onSecret,
-}: {
-	data: Workspace;
-	members: Member[];
-	demoMode: boolean;
-	persistentStorage: boolean;
-	canManage: boolean;
-	theme: string;
-	onTheme: (theme: string) => void;
-	onSave: (settings: Workspace["settings"]) => void;
-	onSaveProfile: (
-		bio: string,
-		avatarUrl: string,
-		avatarFileId: string,
-	) => Promise<Member>;
-	onSecret: (secret: string, token: string | null) => void;
-}) {
-	const [workspaceName, setWorkspaceName] = useState(
-		data.settings.workspaceName,
-	);
-	const [timezone, setTimezone] = useState(data.settings.timezone);
-	const [keyError, setKeyError] = useState("");
-	const fieldId = useId();
-	const queryClient = useQueryClient();
-	const keysQuery = useQuery({
-		queryKey: ["agent-keys"],
-		queryFn: () => listAgentKeys(),
-		enabled: canManage,
-		retry: false,
-	});
-	useSourceAnchor(keysQuery.data);
-	const rotateKeyMutation = useMutation({
-		mutationFn: async (memberId: string) => {
-			const token = sessionStorage.getItem(tokenKey);
-			return { result: await rotateAgentKey(memberId), token };
-		},
-		onSuccess: ({ result, token }, memberId) => {
-			if (!token || token !== sessionStorage.getItem(tokenKey)) return;
-			onSecret(result.secret, token);
-			if (memberId !== data.currentUser.id) {
-				void queryClient.invalidateQueries({ queryKey: ["agent-keys"] });
-			}
-		},
-		onError: (error) => setKeyError(error.message),
-	});
-	const revokeKeyMutation = useMutation({
-		mutationFn: (id: string) => revokeAgentKey(id),
-		onSuccess: () =>
-			void queryClient.invalidateQueries({ queryKey: ["agent-keys"] }),
-		onError: (error) => setKeyError(error.message),
-	});
-	const zones = useMemo(
-		() => [
-			...new Set([
-				"UTC",
-				Intl.DateTimeFormat().resolvedOptions().timeZone,
-				"Asia/Kolkata",
-				"America/New_York",
-				"Europe/London",
-			]),
-		],
-		[],
-	);
-	return (
-		<div className="grid gap-5">
-			<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,.7fr)]">
-				<section className="card border border-base-300 bg-base-100 shadow-sm">
-					<div className="card-body">
-						<p className="workspace-intro">
-							Choose how your shared office looks and reads.
-						</p>
-						<Link
-							to="/roles"
-							className="link mb-4 inline-flex items-center gap-2"
-						>
-							<ActionIcon name="shield" />
-							Roles &amp; permissions
-						</Link>
-						<form
-							className="grid gap-5"
-							onSubmit={(e) => {
-								e.preventDefault();
-								onSave({
-									...data.settings,
-									workspaceName,
-									timezone,
-									defaultTheme: theme,
-								});
-							}}
-						>
-							<label className="form-control">
-								<span className="label-text mb-2 font-medium">
-									Workspace name
-								</span>
-								<input
-									className="input input-bordered"
-									value={workspaceName}
-									onChange={(e) => setWorkspaceName(e.target.value)}
-									disabled={!canManage}
-								/>
-							</label>
-							<div className="form-control">
-								<label
-									className="label-text mb-2 font-medium"
-									htmlFor={`${fieldId}-timezone`}
-								>
-									Timezone
-								</label>
-								<select
-									id={`${fieldId}-timezone`}
-									className="select select-bordered"
-									value={timezone}
-									onChange={(e) => setTimezone(e.target.value)}
-									disabled={!canManage}
-								>
-									{zones.map((zone) => (
-										<option key={zone}>{zone}</option>
-									))}
-								</select>
-							</div>
-							<div className="form-control">
-								<label
-									className="label-text mb-2 font-medium"
-									htmlFor={`${fieldId}-theme`}
-								>
-									Color theme
-								</label>
-								<select
-									id={`${fieldId}-theme`}
-									className="select select-bordered"
-									aria-describedby={`${fieldId}-theme-help`}
-									value={theme}
-									onChange={(e) => onTheme(e.target.value)}
-								>
-									{themes.map((item) => (
-										<option key={item} value={item}>
-											{item.replace(/([a-z])([A-Z])/g, "$1 $2")}
-										</option>
-									))}
-								</select>
-								<span
-									id={`${fieldId}-theme-help`}
-									className="label-text-alt mt-1"
-								>
-									Your theme applies in this browser. The workspace default is
-									saved by an administrator.
-								</span>
-							</div>
-							{canManage && (
-								<div className="card-actions justify-end">
-									<button className="btn btn-primary">
-										Save workspace settings
-									</button>
-								</div>
-							)}
-						</form>
-						{!canManage && (
-							<p className="text-sm text-base-content/60">
-								Only an administrator can change workspace name and timezone.
-							</p>
-						)}
-					</div>
-				</section>
-				<section className="card border border-base-300 bg-base-100 shadow-sm">
-					<div className="card-body">
-						<p className="text-sm font-semibold uppercase tracking-wider text-base-content/50">
-							Your profile
-						</p>
-						<SelfProfileEditor
-							key={data.currentUser.id}
-							member={data.currentUser}
-							onSave={onSaveProfile}
-						/>
-						<div className="divider" />
-						<span className="badge badge-primary badge-outline w-fit capitalize">
-							{data.currentUser.role}
-						</span>
-						<p className="text-sm text-base-content/65">
-							Your access:{" "}
-							{data.currentUser.role === "admin"
-								? "All modules"
-								: data.permissions.join(", ") || "No business modules"}
-						</p>
-						<div
-							className={`alert mt-2 border text-sm ${persistentStorage ? "border-info/20 bg-info/10" : "border-warning/20 bg-warning/10"}`}
-						>
-							<ActionIcon name="info" />
-							<span>
-								{demoMode
-									? "This workspace includes sample records."
-									: "This workspace contains office records."}{" "}
-								{persistentStorage
-									? "Changes are saved in SQLite and persist across server restarts."
-									: "Changes reset when the server restarts."}
-							</span>
-						</div>
-					</div>
-				</section>
-			</div>
-			{canManage && (
-				<section className="card border border-base-300 bg-base-100 shadow-sm">
-					<div className="card-body">
-						<PageTitle
-							eyebrow="Agent access"
-							heading="AI access keys"
-							description="AI users receive a key when created. Rotate a key here if it needs replacing."
-						/>
-						<div
-							className={`alert border text-sm ${persistentStorage ? "border-info/20 bg-info/10" : "border-warning/20 bg-warning/10"}`}
-						>
-							<ActionIcon name="info" />
-							<span>
-								{!persistentStorage ? (
-									<>
-										Use each key as the bearer credential for your MCP client.
-										Access follows the AI user’s role. Metadata resets when the
-										server restarts.
-									</>
-								) : (
-									<>
-										Use each key as the bearer credential for your MCP client.
-										Access follows the AI user’s role. Metadata is saved in
-										SQLite.
-									</>
-								)}
-							</span>
-						</div>
-						{keyError && (
-							<div role="alert" className="alert alert-error">
-								{keyError}
-								<button
-									className="btn btn-ghost btn-xs"
-									onClick={() => setKeyError("")}
-								>
-									Dismiss
-								</button>
-							</div>
-						)}
-						<div className="grid gap-2">
-							{members
-								.filter((member) => member.kind === "agent")
-								.map((member) => (
-									<div className="key-row" key={member.id}>
-										<div>
-											<b>{member.name}</b>
-											<p>
-												Role: <span className="capitalize">{member.role}</span>
-											</p>
-											<small>{member.status}</small>
-										</div>
-										{member.status === "active" && (
-											<button
-												className="btn btn-outline btn-sm"
-												disabled={rotateKeyMutation.isPending}
-												onClick={() => {
-													setKeyError("");
-													rotateKeyMutation.mutate(member.id);
-												}}
-											>
-												Rotate key
-											</button>
-										)}
-									</div>
-								))}
-							{!members.some((member) => member.kind === "agent") && (
-								<p className="text-sm text-base-content/60">
-									Create an AI user in Team to issue its first key.
-								</p>
-							)}
-						</div>
-						{keysQuery.isPending && (
-							<div className="py-4">
-								<Loading label="Loading keys" />
-							</div>
-						)}
-						{keysQuery.isError && (
-							<div role="alert" className="alert alert-error">
-								Could not load agent keys: {keysQuery.error.message}
-							</div>
-						)}
-						{keysQuery.data && (
-							<div className="key-list">
-								<h3>Existing keys</h3>
-								{keysQuery.data.keys.length === 0 ? (
-									<p className="text-sm text-base-content/60">
-										{members.some(
-											(member) =>
-												member.kind === "agent" && member.status === "active",
-										)
-											? "No agent keys have been created."
-											: "Create an active AI user in Team before issuing a key."}
-									</p>
-								) : (
-									keysQuery.data.keys.map((key) => (
-										<article
-											className="key-row"
-											key={key.id}
-											id={`source-agent_key-${key.id}`}
-										>
-											<div>
-												<b>{key.name}</b>
-												<p>
-													AI user:{" "}
-													{members.find((member) => member.id === key.memberId)
-														?.name || "Unknown AI user"}
-												</p>
-												<small>
-													{key.revoked
-														? "Revoked"
-														: Number(key.expiresAt) * 1000 <= Date.now()
-															? "Expired"
-															: `Active · expires ${new Date(Number(key.expiresAt) * 1000).toLocaleDateString()}`}
-												</small>
-											</div>
-											{!key.revoked &&
-												Number(key.expiresAt) * 1000 > Date.now() && (
-													<button
-														className="btn btn-outline btn-error btn-sm"
-														disabled={revokeKeyMutation.isPending}
-														onClick={() => revokeKeyMutation.mutate(key.id)}
-													>
-														Revoke
-													</button>
-												)}
-										</article>
-									))
-								)}
-							</div>
-						)}
-					</div>
-				</section>
-			)}
-		</div>
 	);
 }

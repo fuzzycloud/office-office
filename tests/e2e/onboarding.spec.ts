@@ -390,7 +390,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "nord");
 	await expect(
 		page
-			.locator(".key-row")
+			.locator(".office-key-row")
 			.filter({ has: page.getByRole("button", { name: "Rotate key" }) })
 			.getByText("Preview AI analyst", { exact: true }),
 	).toBeVisible();

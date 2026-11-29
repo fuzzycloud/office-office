@@ -3,11 +3,13 @@ import {
 	isCookieSession,
 	key,
 	requireCurrentSession,
+	requireProtectedSessionReady,
 	sessionExpiredMessage,
 	sessionIdentity,
 } from "./browser";
 
 async function fileRequest(path: string, init?: RequestInit) {
+	requireProtectedSessionReady();
 	const headers = new Headers(init?.headers);
 	const token = sessionStorage.getItem(key)?.trim();
 	const identity = sessionIdentity();

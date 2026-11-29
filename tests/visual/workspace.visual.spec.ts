@@ -566,12 +566,15 @@ test("Approved office screens retain layout and SVG icons", async ({
 		.getByRole("button", { name: "Close member details", exact: true })
 		.click();
 	await navigateSection(page, "Settings", mobile);
-	const aiKeyCard = page.locator("section.card").filter({
-		has: page.getByRole("heading", { name: "AI access keys", exact: true }),
+	const aiKeyCard = page.getByRole("region", {
+		name: "AI access keys",
+		exact: true,
 	});
 	await expect(aiKeyCard).toBeVisible();
 	await expect(
-		aiKeyCard.getByRole("article").getByText(agent.name, { exact: true }),
+		aiKeyCard
+			.getByRole("article")
+			.getByText(`AI user: ${agent.name}`, { exact: true }),
 	).toBeVisible();
 	await expect(aiKeyCard.getByText(/^Active · expires /)).toBeVisible();
 	await ready(page);

@@ -1,0 +1,58 @@
+.office-agent-keys {
+	display: grid;
+	min-width: 0;
+	gap: 16px;
+	padding-block: 20px;
+	border-top: 1px solid var(--color-base-300);
+}
+.office-agent-keys header {
+	display: grid;
+	gap: 6px;
+}
+.office-agent-keys h2 {
+	font-size: 20px;
+	line-height: 1.3;
+	font-weight: 600;
+}
+.office-agent-keys h3 {
+	font-size: 16px;
+	font-weight: 600;
+}
+.office-key-muted,
+.office-key-row p,
+.office-agent-keys header p {
+	font-size: 14px;
+	line-height: 1.5;
+	color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+.office-key-members,
+.office-key-list {
+	display: grid;
+	min-width: 0;
+}
+.office-key-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	min-width: 0;
+	padding-block: 12px;
+	border-bottom: 1px solid var(--color-base-300);
+}
+.office-key-row > div {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.office-key-row strong {
+	font-size: 14px;
+	font-weight: 600;
+}
+.office-key-row .btn {
+	flex-shrink: 0;
+}
+@media (max-width: 480px) {
+	.office-key-row {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+}
