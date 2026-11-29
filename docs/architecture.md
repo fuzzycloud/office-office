@@ -15,6 +15,8 @@ The React application uses TanStack Router file-based routes for section URLs an
 
 The TypeScript domain client exposes named async functions through `apps/web/src/api.ts`, backed by domain modules under `apps/web/src/api/`. `createOfficeClient(transport)` constructs the same domain API for an explicit Connect transport without importing browser session state. The browser adapter alone owns cookies, CSRF headers and cross-tab session invalidation. Single-record reads return records directly; lists preserve pagination and mutation receipts retain meaningful multi-record results. `GetMember` and `GetTask` read only the requested record through the actor and current module permissions, without loading a workspace snapshot. These reads append no events or activity. Heterogeneous conversation links still use `ResolveSource`.
 
+The workspace experience overhaul retains React. The [framework-readiness decision](decisions.md#keep-react-for-the-workspace-overhaul--2026-11-29) records the published Solid 2 dependency gate, the no-go result and conditions for reconsideration. The domain client remains independent of that rendering choice.
+
 ## Durable default
 
 Unless `OFFICE_DEMO_MODE=true`, the server opens `data/office-office.sqlite3` (overridable with `OFFICE_DATABASE_PATH`) through the public async `OfficePreviewService::open(path)` API. The first durable workspace has no sample records. Bootstrap collects workspace name and admin name, email and password. Password hashes use Argon2; AI keys are returned once and stored as digests. The JWT signing key and setup state are kept in private SQLite tables, so authentication survives process restarts with the database.
