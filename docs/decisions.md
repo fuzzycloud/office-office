@@ -91,3 +91,11 @@ Sources: [Solid release announcement](https://www.solidjs.com/blog/solid-2-0-the
 [Solid Form metadata](https://registry.npmjs.org/@tanstack%2fsolid-form/1.33.6),
 and `apps/web/package.json`. The peer-range evidence is dated, not a permanent
 claim about the ecosystem.
+
+## Workspace experience contract — 2026-11-29
+
+**Decision**: Use the planned `docs/ux/workspace.md` specification and its static layout references as the acceptance contract for the complete UI overhaul.
+**Context**: The owner requested compact, consistent screens and fast contextual workflows, with existing defects resolved within each screen's rework rather than a separate bug backlog.
+**Placement**: The route/workflow inventory, interaction and theme rules, checklist, standalone diagrams and desktop/mobile previews live under `docs/ux` and are routed through the docs manifest.
+**Constraints applied**: Preserve current capabilities, URLs, 35 themes, real RPC data, shared human/AI authorization, drafts, exact reviews, session safety and explicit external-action permissions. Static placeholders are labelled design diagrams, not sample office records.
+**Deferred**: Runtime UI changes are delivered by #14–#26 and verified in #27. These references show intended light-theme layouts and do not claim implemented interactions or accessibility compliance.

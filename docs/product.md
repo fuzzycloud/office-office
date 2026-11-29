@@ -33,3 +33,16 @@ adapters remain wanted but deferred. Project-specific access grants and a produc
 public authentication perimeter remain policy/security work. Current fixed roles are
 Admin, Manager, Member and Viewer; centrally editable roles can follow if needed.
 These are existing user decisions, not claims of implemented functionality.
+
+## Workspace experience overhaul
+
+The owner requested a complete UI/UX overhaul with compact screens, consistent
+navigation, contextual details and fast everyday actions. The planned
+[experience specification](ux/workspace.md) covers the current modules and their
+workflow acceptance checks. Existing defects are handled in each module's
+rework, with functional regression evidence; changing the appearance alone does
+not establish that a defect is repaired. Project-scoped, explicitly authorized
+two-way GitHub issue synchronization is part of the same milestone. Its first
+version covers title, description and open/closed state; comments, labels and
+assignee mapping remain separate future scope. This section records direction,
+not implemented integration behavior.

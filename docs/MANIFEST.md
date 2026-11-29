@@ -9,5 +9,6 @@ Generated from each doc's `governs:` frontmatter. Do not hand-edit the block bel
 | `architecture.md` | `apps/server/**`, `apps/web/**`, `crates/sqlite-journal/**`, `proto/**` | `placement`, `build-constraints` | source | — |
 | `decisions.md` | — | `decisions` | source | — |
 | `product.md` | — | `product` | ask | — |
+| `ux/workspace.md` | `apps/web/**` | `ux` | ask | planned |
 
 <!-- END GENERATED -->

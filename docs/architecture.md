@@ -17,6 +17,8 @@ The TypeScript domain client exposes named async functions through `apps/web/src
 
 The workspace experience overhaul retains React. The [framework-readiness decision](decisions.md#keep-react-for-the-workspace-overhaul--2026-11-29) records the published Solid 2 dependency gate, the no-go result and conditions for reconsideration. The domain client remains independent of that rendering choice.
 
+The planned [workspace experience specification](ux/workspace.md) inventories every current screen and defines the layout, interaction and workflow acceptance contract for the overhaul. Its static diagrams are design references; current behavior remains documented here until the corresponding implementation issues land.
+
 ## Durable default
 
 Unless `OFFICE_DEMO_MODE=true`, the server opens `data/office-office.sqlite3` (overridable with `OFFICE_DATABASE_PATH`) through the public async `OfficePreviewService::open(path)` API. The first durable workspace has no sample records. Bootstrap collects workspace name and admin name, email and password. Password hashes use Argon2; AI keys are returned once and stored as digests. The JWT signing key and setup state are kept in private SQLite tables, so authentication survives process restarts with the database.
