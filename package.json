@@ -10,6 +10,7 @@
 		"check": "pnpm --filter @office-office/web check",
 		"generate": "buf generate",
 		"test:e2e": "playwright test",
+		"test:client": "playwright test --config playwright.client.config.ts",
 		"test:visual": "playwright test --config playwright.visual.config.ts",
 		"test:visual:update": "playwright test --config playwright.visual.config.ts --update-snapshots"
 	},

@@ -40,8 +40,10 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
       - run: pnpm check
+      - name: Check named RPC client contracts
+        run: pnpm test:client
       - name: Check browser test sources
-        run: pnpm exec biome check tests/e2e tests/visual playwright.config.ts playwright.visual.config.ts
+        run: pnpm exec biome check tests/e2e tests/visual apps/web/tests playwright.config.ts playwright.visual.config.ts playwright.client.config.ts
       - name: Install browser for end-to-end tests
         run: pnpm exec playwright install --with-deps chromium
       - name: Exercise the full isolated browser suite

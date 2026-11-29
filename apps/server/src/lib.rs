@@ -30,6 +30,7 @@ mod conversations;
 mod demo;
 pub mod files;
 mod notifications;
+mod record_reads;
 mod storage;
 use proto::office::v1::*;
 
@@ -544,6 +545,12 @@ enum Command {
         String,
         oneshot::Sender<Result<GetWorkspaceResponse, ConnectError>>,
     ),
+    GetMember(
+        String,
+        String,
+        oneshot::Sender<Result<Member, ConnectError>>,
+    ),
+    GetTask(String, String, oneshot::Sender<Result<Task, ConnectError>>),
     ListRoles(
         String,
         oneshot::Sender<Result<ListRolesResponse, ConnectError>>,
@@ -2567,6 +2574,18 @@ impl Actor for WorkspaceActor {
                     });
                 let _ = tx.send(result);
             }
+            Command::GetMember(token, id, tx) => {
+                let result = self
+                    .user(&token)
+                    .and_then(|actor| self.get_member_as(&actor, &id));
+                let _ = tx.send(result);
+            }
+            Command::GetTask(token, id, tx) => {
+                let result = self
+                    .user(&token)
+                    .and_then(|actor| self.get_task_as(&actor, &id));
+                let _ = tx.send(result);
+            }
             Command::ListAgentKeys(t, tx) => {
                 let _ = tx.send(self.list_agent_keys(&t));
             }
@@ -2755,6 +2774,14 @@ impl OfficePreviewService {
     }
     pub async fn workspace(&self, token: &str) -> Result<GetWorkspaceResponse, ConnectError> {
         self.ask(|tx| Command::Workspace(token.into(), tx)).await
+    }
+    pub async fn get_member(&self, token: &str, id: &str) -> Result<Member, ConnectError> {
+        self.ask(|tx| Command::GetMember(token.into(), id.into(), tx))
+            .await
+    }
+    pub async fn get_task(&self, token: &str, id: &str) -> Result<Task, ConnectError> {
+        self.ask(|tx| Command::GetTask(token.into(), id.into(), tx))
+            .await
     }
     pub async fn list_roles(&self, token: &str) -> Result<ListRolesResponse, ConnectError> {
         self.ask(|tx| Command::ListRoles(token.into(), tx)).await
@@ -3012,6 +3039,30 @@ impl OfficeService for OfficePreviewService {
     ) -> ServiceResult<impl connectrpc::Encodable<ListRolesResponse> + Send + use<'a>> {
         let token = bearer(&ctx)?;
         Response::ok(self.list_roles(&token).await?)
+    }
+    async fn get_member<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, GetMemberRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<GetMemberResponse> + Send + use<'a>> {
+        let token = bearer(&ctx)?;
+        let member = self.get_member(&token, &req.to_owned_message().id).await?;
+        Response::ok(GetMemberResponse {
+            member: Some(member).into(),
+            ..Default::default()
+        })
+    }
+    async fn get_task<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, GetTaskRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<GetTaskResponse> + Send + use<'a>> {
+        let token = bearer(&ctx)?;
+        let task = self.get_task(&token, &req.to_owned_message().id).await?;
+        Response::ok(GetTaskResponse {
+            task: Some(task).into(),
+            ..Default::default()
+        })
     }
     async fn save_member<'a>(
         &'a self,

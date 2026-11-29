@@ -1,5 +1,20 @@
 # Automated testing
 
+## Named client contracts
+
+`just test-client` (or `pnpm test:client`) runs the TypeScript domain API against
+an in-memory Connect transport in Node. It needs no browser, listening server or
+database. These tests cover record unwrapping, required response fields, report
+revision requests, list pagination, provisioning receipts, error codes and
+cancellation/deadlines. They also verify that importing `api/client.ts` does not
+require browser globals. `just check` and CI run these contracts separately from
+the real-server browser suite.
+
+The HTTP test in `tests/e2e/named-client.spec.ts` checks focused member/task reads,
+missing records, human/AI authentication, live deactivation and absence of read
+side effects. Existing session-boundary scenarios protect the browser adapter's
+stale-response and cookie behaviour.
+
 ## Browser and HTTP tests
 
 Install the project dependencies and Chromium once:

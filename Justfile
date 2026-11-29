@@ -22,6 +22,7 @@ check:
     cargo fmt --all -- --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
+    just test-client
     pnpm check
     pnpm build
 
@@ -47,6 +48,10 @@ release level="patch": check
 # Builds the UI/server once, then gives every browser test its own process and database.
 test-e2e:
     pnpm test:e2e
+
+# In-memory RPC client contracts; no browser or server process needed.
+test-client:
+    pnpm test:client
 
 # Requires ShellCheck and Bats; does not need AWS, Docker or a running server.
 test-runtime:
