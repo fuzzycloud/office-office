@@ -143,3 +143,31 @@ claim about the ecosystem.
 **Placement**: `apps/web/src/social/` owns the queue, schedule, details and editor; `apps/server/src/social.rs` owns guarded writes through the existing actor and journal. The named domain client preserves optional call options and rejects mismatched receipts.
 **Constraints applied**: Freeze the workspace timezone per editor, preserve untouched instant precision, reject DST gaps and require explicit repeated-hour choices. Guarded create uses a stable UUID; positive guards replace the observed version. Original-actor exact-intent replay follows live authorization, remains event-free and survives newer edits and restart. Legacy omitted guards retain their existing semantics; journal history is normalized only in the loaded copy.
 **Deferred**: Provider connection, OAuth, external publication and historical post body UI remain outside this change. Queue status is planning state, and Saved by is the last actor rather than an assigned owner. No provider success or execution is inferred.
+
+## Preserve own-key browser receipts with a bounded cookie transition — 2026-11-30
+
+**Decision**: An AI Admin rotating its own key in the browser receives a new
+HttpOnly cookie through an authenticated browser adapter, using the same
+rotation and exchange actor commands as other clients.
+
+**Context**: Rotation invalidates the old key and its JWT immediately. Background
+profile/inbox reads and delayed reads could erase the successful one-time key
+receipt before it could be copied. Skipping the key-list refresh alone did not
+prevent these real failures.
+
+**Placement**: `browser_session.rs` derives the target from the authenticated AI
+principal, rotates, exchanges and sets a cookie bounded by the exchanged token's
+expiry and 15 minutes. `api/browser.ts` owns credential generations and suspends
+protected transport during the transition; `api/browser-files.ts` uses the same
+barrier. App owns session adoption, private caches and transient receipts. The
+confirmed receipt survives a separately failed workspace refresh; an actual
+role/account change suppresses privileged receipts.
+
+**Constraints applied**: Live shared RPC/actor authorization, CSRF/origin checks,
+strict explicit-Bearer precedence, no JWT in browser response bodies or storage,
+no raw key secrets in QueryClient, and a recoverable human administrator. Human
+login cookies retain their seven-day policy. No schema or database migration.
+
+**Deferred**: Refresh tokens, password reset and per-session revocation are not
+introduced. Lost rotation receipts cannot be recovered; another explicit rotation
+replaces keys and is never an automatic retry.

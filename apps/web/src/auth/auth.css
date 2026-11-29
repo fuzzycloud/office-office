@@ -1,0 +1,82 @@
+.office-auth {
+	min-height: 100dvh;
+	display: grid;
+	place-items: center;
+	padding: 24px 16px;
+	background: var(--color-base-200);
+}
+.office-auth-panel {
+	width: min(100%, 440px);
+	min-width: 0;
+	display: grid;
+	gap: 20px;
+	padding: 28px;
+	border: 1px solid var(--color-base-300);
+	border-radius: 10px;
+	background: var(--color-base-100);
+	color: var(--color-base-content);
+}
+.office-auth-header {
+	display: grid;
+	gap: 8px;
+}
+.office-auth-brand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 12px;
+	font-size: 14px;
+	font-weight: 600;
+}
+.office-auth-mark {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 6px;
+	background: var(--color-primary);
+	color: var(--color-primary-content);
+}
+.office-auth-header h1 {
+	font-size: 24px;
+	line-height: 1.25;
+	font-weight: 600;
+}
+.office-auth-header p,
+.office-auth-footer,
+.office-auth-samples p {
+	color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+	font-size: 14px;
+	line-height: 1.5;
+}
+.office-auth-fields {
+	display: grid;
+	min-width: 0;
+	gap: 16px;
+}
+.office-auth-samples {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding-block: 4px;
+}
+.office-auth-samples label {
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.office-auth-samples p {
+	margin-top: 4px;
+}
+.office-auth-footer {
+	font-size: 13px;
+}
+@media (max-width: 480px) {
+	.office-auth {
+		padding: 16px 12px;
+	}
+	.office-auth-panel {
+		padding: 20px;
+		gap: 16px;
+	}
+}

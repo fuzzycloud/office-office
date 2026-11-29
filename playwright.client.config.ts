@@ -11,6 +11,8 @@ export default defineConfig({
 		"social-time.spec.ts",
 		"social-client.spec.ts",
 		"social-search.spec.ts",
+		"auth-validation.spec.ts",
+		"settings-client.spec.ts",
 	],
 	fullyParallel: true,
 	workers: 1,

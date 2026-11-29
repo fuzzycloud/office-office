@@ -52,4 +52,15 @@ Browser login/bootstrap set `office_session` with `HttpOnly`, `SameSite=Lax`, `P
 
 `/auth/session` validates the cookie against the current member. Cookie authentication is bridged only into RPC and file requests; MCP continues to require explicit bearer authentication. Explicit Authorization headers take precedence over cookies, including invalid credentials. Authentication POSTs and unsafe cookie-authenticated requests require `X-Office-CSRF: 1`; cross-origin Origin and cross-site Fetch Metadata are rejected. No permissive CORS policy enables another origin to supply that header with credentials.
 
+An authenticated AI Admin rotating its own key in the browser uses
+`POST /auth/rotate-key`. The adapter derives the target from the authenticated
+principal, calls the same key-rotation command as RPC, and exchanges the new key
+through the existing actor policy. It returns the one-time key receipt and sets
+an HttpOnly cookie for at most 15 minutes, bounded by the exchanged token's
+expiry. It returns no JWT to JavaScript. An explicit Authorization header takes
+precedence over cookies, including malformed or duplicate headers. Human users
+cannot use this AI-only transition; ordinary administration of another AI member
+continues through RPC. CSRF, origin checks, no-store responses and live role/key
+checks apply to this route as well.
+
 The seven-day expiry is absolute, not sliding. There is no server session/refresh-token table. Logout clears the browser cookie but cannot revoke a copied JWT. Account deactivation still denies every protected operation; role changes take effect without waiting for expiry. Re-enabling an account can make an otherwise unexpired JWT usable again. Per-session revocation and password-change invalidation would need an additional mechanism and are not claimed here.

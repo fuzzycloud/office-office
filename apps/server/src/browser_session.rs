@@ -15,10 +15,11 @@ use serde::Serialize;
 
 use crate::{
     OfficePreviewService,
-    proto::office::v1::{BootstrapAdminRequest, LoginRequest, Member},
+    proto::office::v1::{AgentKey, BootstrapAdminRequest, LoginRequest, Member},
 };
 
 pub const SESSION_SECONDS: i64 = 7 * 24 * 60 * 60;
+const AI_SESSION_SECONDS: i64 = 15 * 60;
 const COOKIE_NAME: &str = "office_session";
 
 #[derive(Clone)]
@@ -34,6 +35,15 @@ struct LoginReply {
     expires_at: i64,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RotationReply {
+    user: Member,
+    expires_at: i64,
+    key: AgentKey,
+    secret: String,
+}
+
 /// Mount alongside RPC and files. `secure_cookies` forces Secure regardless of Host;
 /// otherwise only a literal loopback Host or localhost permits development HTTP.
 pub fn router(service: Arc<OfficePreviewService>, secure_cookies: bool) -> Router {
@@ -42,6 +52,7 @@ pub fn router(service: Arc<OfficePreviewService>, secure_cookies: bool) -> Route
         .route("/auth/bootstrap", post(bootstrap))
         .route("/auth/session", get(session))
         .route("/auth/logout", post(logout))
+        .route("/auth/rotate-key", post(rotate_key))
         .layer(middleware::from_fn(auth_guard))
         .with_state(BrowserState {
             service,
@@ -181,6 +192,32 @@ fn session_token(headers: &HeaderMap) -> Result<Option<String>, ()> {
     Ok(token)
 }
 
+/// Explicit credentials take precedence even when malformed. Never select a
+/// cookie after a caller supplied a bad or ambiguous Authorization header.
+fn rotation_token(headers: &HeaderMap) -> Result<Option<String>, ()> {
+    let Some(value) = single_header(headers, header::AUTHORIZATION.as_str())? else {
+        return session_token(headers);
+    };
+    let (scheme, token) = value.split_once(' ').ok_or(())?;
+    if !scheme.eq_ignore_ascii_case("Bearer")
+        || !token
+            .bytes()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_' | b'.'))
+        || token.split('.').count() != 3
+        || token.split('.').any(str::is_empty)
+    {
+        return Err(());
+    }
+    Ok(Some(token.to_owned()))
+}
+
+fn ai_cookie_max_age(expires_at: i64, now: i64) -> Option<i64> {
+    expires_at
+        .checked_sub(now)
+        .filter(|remaining| *remaining > 0)
+        .map(|remaining| remaining.min(AI_SESSION_SECONDS))
+}
+
 /// Only RPC and files inherit browser cookies. An explicit Authorization header,
 /// including an invalid one, always retains precedence. MCP never inherits them.
 pub async fn bridge_cookie(mut request: Request, next: Next) -> Response {
@@ -295,6 +332,96 @@ async fn session(State(state): State<BrowserState>, headers: HeaderMap) -> Respo
     }
 }
 
+async fn rotate_key(State(state): State<BrowserState>, headers: HeaderMap) -> Response {
+    let token = match rotation_token(&headers) {
+        Ok(Some(token)) => token,
+        _ => return error(StatusCode::UNAUTHORIZED, "session required"),
+    };
+    let workspace = match state.service.workspace(&token).await {
+        Ok(workspace) => workspace,
+        Err(err) => return service_error(err),
+    };
+    let caller = match workspace
+        .current_user
+        .ok_or_else(|| ConnectError::internal("missing principal"))
+    {
+        Ok(caller) => caller,
+        Err(err) => return service_error(err),
+    };
+    if caller.kind != "agent" {
+        return error(StatusCode::FORBIDDEN, "authentication operation failed");
+    }
+    // The target comes only from the authenticated caller. The request body is
+    // intentionally unused; another member ID cannot reroute this operation.
+    let rotated = match state.service.rotate_agent_key(&token, &caller.id).await {
+        Ok(rotated) => rotated,
+        Err(err) => return service_error(err),
+    };
+    let key = match rotated
+        .key
+        .ok_or_else(|| ConnectError::internal("missing rotated key"))
+    {
+        Ok(key) => key,
+        Err(err) => return service_error(err),
+    };
+    let now = chrono::Utc::now().timestamp();
+    if key.id.is_empty()
+        || key.member_id != caller.id
+        || key.revoked
+        || key.expires_at <= now
+        || rotated.secret.is_empty()
+    {
+        return error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "authentication operation failed",
+        );
+    }
+    // Exchange rechecks the new key and live member policy. No JWT is sent to
+    // JavaScript, and later revocation is still enforced on every protected read.
+    let exchanged = match state.service.exchange_agent_key(&rotated.secret).await {
+        Ok(exchanged) => exchanged,
+        Err(err) => return service_error(err),
+    };
+    let user = match exchanged
+        .user
+        .ok_or_else(|| ConnectError::internal("missing exchanged principal"))
+    {
+        Ok(user) => user,
+        Err(err) => return service_error(err),
+    };
+    let now = chrono::Utc::now().timestamp();
+    let Some(max_age) = ai_cookie_max_age(exchanged.expires_at, now) else {
+        return error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "authentication operation failed",
+        );
+    };
+    if user.id != caller.id
+        || user.id != key.member_id
+        || user.kind != "agent"
+        || user.status != "active"
+        || exchanged.token.is_empty()
+        || exchanged.expires_at > key.expires_at
+    {
+        return error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "authentication operation failed",
+        );
+    }
+    let mut response = Json(RotationReply {
+        user,
+        expires_at: exchanged.expires_at,
+        key,
+        secret: rotated.secret,
+    })
+    .into_response();
+    response.headers_mut().insert(
+        header::SET_COOKIE,
+        cookie(&exchanged.token, max_age, secure_cookie(&state, &headers)),
+    );
+    response
+}
+
 async fn logout(State(state): State<BrowserState>, headers: HeaderMap) -> Response {
     let mut response = StatusCode::NO_CONTENT.into_response();
     response.headers_mut().insert(
@@ -309,6 +436,97 @@ mod tests {
     use super::*;
     use axum::body::Body;
     use tower::ServiceExt;
+
+    #[test]
+    fn own_rotation_cookie_lifetime_is_positive_and_bounded_by_exchange_expiry() {
+        assert_eq!(ai_cookie_max_age(1_900, 1_000), Some(900));
+        assert_eq!(ai_cookie_max_age(1_040, 1_000), Some(40));
+        assert_eq!(ai_cookie_max_age(5_000, 1_000), Some(900));
+        assert_eq!(ai_cookie_max_age(1_000, 1_000), None);
+        assert_eq!(ai_cookie_max_age(999, 1_000), None);
+        assert_eq!(ai_cookie_max_age(i64::MAX, i64::MIN), None);
+        let bound = cookie("new.bound.jwt", 40, true);
+        let text = bound.to_str().unwrap();
+        for expected in [
+            "Max-Age=40",
+            "HttpOnly",
+            "SameSite=Lax",
+            "Path=/",
+            "; Secure",
+        ] {
+            assert!(text.contains(expected));
+        }
+        let human = login_response("human.session.jwt", Member::default(), 99, false);
+        assert!(
+            human.headers()[header::SET_COOKIE]
+                .to_str()
+                .unwrap()
+                .contains(&format!("Max-Age={SESSION_SECONDS}")),
+            "human login retains its seven-day cookie policy"
+        );
+    }
+
+    #[test]
+    fn own_rotation_explicit_authorization_never_falls_back_to_a_cookie() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_static("office_session=cookie.bound.jwt"),
+        );
+        assert_eq!(
+            rotation_token(&headers).unwrap().as_deref(),
+            Some("cookie.bound.jwt")
+        );
+        for invalid in [
+            "",
+            "Basic abc",
+            "Bearer",
+            "Bearer ",
+            "Bearer bad token",
+            "Bearer a.b.c, Bearer d.e.f",
+            "Bearer invalid-token",
+        ] {
+            headers.insert(
+                header::AUTHORIZATION,
+                HeaderValue::from_str(invalid).unwrap(),
+            );
+            assert!(
+                rotation_token(&headers).is_err(),
+                "an explicit malformed header cannot select the cookie"
+            );
+        }
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer explicit.bound.jwt"),
+        );
+        assert_eq!(
+            rotation_token(&headers).unwrap().as_deref(),
+            Some("explicit.bound.jwt")
+        );
+        headers.append(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer explicit.bound.jwt"),
+        );
+        assert!(rotation_token(&headers).is_err());
+        headers.remove(header::AUTHORIZATION);
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_bytes(&[0xff]).unwrap(),
+        );
+        assert!(rotation_token(&headers).is_err());
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("bearer explicit.bound.jwt"),
+        );
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_static("office_session=malformed"),
+        );
+        assert_eq!(
+            rotation_token(&headers).unwrap().as_deref(),
+            Some("explicit.bound.jwt")
+        );
+    }
 
     #[tokio::test]
     async fn only_explicit_loopback_hosts_permit_insecure_development_cookies() {

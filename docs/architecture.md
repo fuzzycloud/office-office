@@ -52,6 +52,22 @@ links preserve existing source selection; the command menu searches commands
 only. The mobile navigation sheet uses the shared native Dialog rather than a
 checkbox-controlled sidebar. See [navigation and state boundaries](navigation.md#workspace-shell-and-commands).
 
+## Setup and administration
+
+`apps/web/src/auth/` owns bootstrap/login presentation and byte-aware validation.
+`apps/web/src/settings/` owns appearance, workspace settings, the canonical roles
+matrix and AI key administration. Browser appearance remains a local preference;
+workspace default theme and timezone are shared settings saved through the named
+domain client. Settings preserve unsaved drafts during navigation, failed reads
+and external changes. Shared settings have no revision field, so the UI does not
+claim atomic conflict protection.
+
+One-time key receipts remain transient, session-owned UI state; key metadata can
+be cached, but raw rotation/provisioning secrets are not retained in the query or
+mutation cache. The root coordinates own-AI-key rotation with the browser session
+adapter, which replaces the revoked credential with an HttpOnly cookie using the
+same rotation/exchange actor commands. See [browser authentication](security.md).
+
 ## Durable default
 
 Unless `OFFICE_DEMO_MODE=true`, the server opens `data/office-office.sqlite3` (overridable with `OFFICE_DATABASE_PATH`) through the public async `OfficePreviewService::open(path)` API. The first durable workspace has no sample records. Bootstrap collects workspace name and admin name, email and password. Password hashes use Argon2; AI keys are returned once and stored as digests. The JWT signing key and setup state are kept in private SQLite tables, so authentication survives process restarts with the database.

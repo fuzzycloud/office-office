@@ -1,6 +1,5 @@
 import { create } from "@bufbuild/protobuf";
 import type { CallOptions, Client } from "@connectrpc/connect";
-import type { WorkspaceSettings } from "../gen/office/v1/office_pb";
 import {
 	GetSetupStatusRequestSchema,
 	GetWorkspaceRequestSchema,
@@ -8,7 +7,7 @@ import {
 	SaveSettingsRequestSchema,
 	WorkspaceSettingsSchema,
 } from "../gen/office/v1/office_pb";
-import type { Workspace } from "./types";
+import type { SettingsInput, Workspace } from "./types";
 
 export function createWorkspaceApi(client: Client<typeof OfficeService>) {
 	async function getSetupStatus(options?: CallOptions) {
@@ -31,16 +30,24 @@ export function createWorkspaceApi(client: Client<typeof OfficeService>) {
 		};
 	}
 
-	async function saveSettings(
-		settings: WorkspaceSettings,
-		options?: CallOptions,
-	) {
-		return client.saveSettings(
+	async function saveSettings(settings: SettingsInput, options?: CallOptions) {
+		const response = await client.saveSettings(
 			create(SaveSettingsRequestSchema, {
 				settings: create(WorkspaceSettingsSchema, settings),
 			}),
 			options,
 		);
+		const saved = response.settings;
+		if (
+			!saved ||
+			saved.workspaceName !== settings.workspaceName ||
+			saved.defaultTheme !== settings.defaultTheme ||
+			saved.timezone !== settings.timezone
+		)
+			throw new Error(
+				"The save response does not confirm the submitted workspace settings.",
+			);
+		return { ...response, settings: saved };
 	}
 	return { getSetupStatus, getWorkspace, saveSettings };
 }

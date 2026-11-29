@@ -157,7 +157,11 @@ test("Viewer edits their profile in Settings and sees the image in Team", async 
 		.getByLabel("Profile picture URL (hosted HTTPS image)", { exact: true })
 		.fill(avatarUrl);
 	await page.getByRole("button", { name: "Save profile" }).click();
-	await expect(page.getByRole("status")).toHaveText("Profile saved.");
+	await expect(
+		page
+			.getByRole("form", { name: "Your profile", exact: true })
+			.getByRole("status"),
+	).toHaveText("Profile saved.");
 	await expect(
 		page.getByRole("img", { name: "Profile Viewer avatar" }).first(),
 	).toHaveJSProperty("naturalWidth", 1);
@@ -180,9 +184,10 @@ test("Viewer edits their profile in Settings and sees the image in Team", async 
 	await expect(page.getByRole("button", { name: /Add member/ })).toHaveCount(0);
 
 	await page.getByRole("link", { name: "Settings", exact: true }).click();
-	const profile = page
-		.locator("section.card")
-		.filter({ hasText: "Your profile" });
+	const profile = page.getByRole("region", {
+		name: "Your profile",
+		exact: true,
+	});
 	await profile
 		.getByLabel("Profile picture URL (hosted HTTPS image)", { exact: true })
 		.fill(brokenAvatarUrl);

@@ -54,17 +54,32 @@ export function createTeamApi(client: Client<typeof OfficeService>) {
 	}
 
 	async function revokeAgentKey(id: string, options?: CallOptions) {
-		return client.revokeAgentKey(
+		const response = await client.revokeAgentKey(
 			create(RevokeAgentKeyRequestSchema, { id }),
 			options,
 		);
+		if (!response.key || response.key.id !== id || !response.key.revoked)
+			throw new Error(
+				"The revoke response does not confirm the selected key was revoked.",
+			);
+		return { ...response, key: response.key };
 	}
 
 	async function rotateAgentKey(memberId: string, options?: CallOptions) {
-		return client.rotateAgentKey(
+		const response = await client.rotateAgentKey(
 			create(RotateAgentKeyRequestSchema, { memberId }),
 			options,
 		);
+		if (
+			!response.key?.id.trim() ||
+			response.key.memberId !== memberId ||
+			response.key.revoked ||
+			!response.secret.trim()
+		)
+			throw new Error(
+				"The rotation response does not confirm an active key and one-time secret for the selected member.",
+			);
+		return { ...response, key: response.key };
 	}
 
 	async function getMember(id: string, options?: CallOptions) {
