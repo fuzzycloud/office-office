@@ -37,7 +37,10 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 
 	await page.getByRole("link", { name: "Team", exact: true }).click();
 	await page.getByRole("button", { name: /Add member/ }).click();
-	let dialog = page.getByRole("dialog");
+	let dialog = page.getByRole("dialog", {
+		name: "Add team member",
+		exact: true,
+	});
 	await dialog.getByLabel("Name", { exact: true }).fill("Preview Viewer");
 	await dialog.getByLabel("Email", { exact: true }).fill("viewer@example.test");
 	await dialog.getByLabel("Job title", { exact: true }).fill("Reviewer");
@@ -54,10 +57,12 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		.getByRole("button", { name: "Add team member", exact: true })
 		.click();
 	await expect(dialog).not.toBeVisible();
-	await expect(page.getByText("Preview Viewer", { exact: true })).toBeVisible();
+	await expect(
+		page.getByRole("article", { name: "Preview Viewer", exact: true }),
+	).toBeVisible();
 
 	await page.getByRole("button", { name: "Add member" }).click();
-	dialog = page.getByRole("dialog");
+	dialog = page.getByRole("dialog", { name: "Add team member", exact: true });
 	await dialog.getByLabel("User type", { exact: true }).selectOption("agent");
 	await dialog.getByLabel("Name", { exact: true }).fill("Preview AI analyst");
 	await dialog.getByLabel("Job title", { exact: true }).fill("Research agent");
@@ -67,13 +72,14 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 	await dialog
 		.getByRole("button", { name: "Add team member", exact: true })
 		.click();
+	dialog = page.getByRole("dialog", { name: "Copy your new key", exact: true });
 	await expect(
 		dialog.getByRole("heading", { name: "Copy your new key" }),
 	).toBeVisible();
 	await dialog.getByRole("button", { name: "Done", exact: true }).click();
 	await expect(dialog).not.toBeVisible();
 	await expect(
-		page.getByText("Preview AI analyst", { exact: true }),
+		page.getByRole("article", { name: "Preview AI analyst", exact: true }),
 	).toBeVisible();
 	await page.getByRole("link", { name: "Settings", exact: true }).click();
 	await page
@@ -86,7 +92,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 	await page.getByRole("link", { name: "Customers", exact: true }).click();
 
 	await page.getByRole("button", { name: /Add customer/ }).click();
-	dialog = page.getByRole("dialog");
+	dialog = page.getByRole("dialog", { name: "Add customer", exact: true });
 	await dialog
 		.getByLabel("Contact name", { exact: true })
 		.fill("Sample Contact");
@@ -101,12 +107,12 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		.click();
 	await expect(dialog).not.toBeVisible();
 	await expect(
-		page.getByText("Example Browser Studio", { exact: true }),
+		page.getByRole("article", { name: "Example Browser Studio", exact: true }),
 	).toBeVisible();
 
 	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page.getByRole("button", { name: "Add project", exact: true }).click();
-	dialog = page.getByRole("dialog");
+	dialog = page.getByRole("dialog", { name: "Add project", exact: true });
 	await dialog
 		.getByLabel("Project name", { exact: true })
 		.fill("Browser launch preview");
@@ -127,7 +133,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		.getByRole("button", { name: /Add task/ })
 		.first()
 		.click();
-	dialog = page.getByRole("dialog");
+	dialog = page.getByRole("dialog", { name: "Add task", exact: true });
 	await dialog
 		.getByLabel("Task title", { exact: true })
 		.fill("Prepare launch checklist");
@@ -158,7 +164,10 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 			exact: true,
 		})
 		.click();
-	dialog = page.getByRole("dialog");
+	dialog = page.getByRole("dialog", {
+		name: "Prepare launch checklist",
+		exact: true,
+	});
 	await expect(
 		dialog.getByRole("heading", {
 			name: "Prepare launch checklist",
@@ -342,7 +351,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 
 	await page.getByRole("link", { name: "Social queue", exact: true }).click();
 	await page.getByRole("button", { name: /Compose post/ }).click();
-	dialog = page.getByRole("dialog");
+	dialog = page.getByRole("dialog", { name: "Add post", exact: true });
 	await dialog
 		.getByLabel("Post content", { exact: true })
 		.fill("Sample post from browser smoke test. No publishing.");
@@ -370,7 +379,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 			.getByText("Preview AI analyst", { exact: true }),
 	).toBeVisible();
 	await page.getByRole("button", { name: "Rotate key", exact: true }).click();
-	dialog = page.getByRole("dialog");
+	dialog = page.getByRole("dialog", { name: "Copy your new key", exact: true });
 	await expect(
 		dialog.getByRole("heading", { name: "Copy your new key" }),
 	).toBeVisible();
@@ -427,7 +436,10 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 			exact: true,
 		})
 		.click();
-	dialog = page.getByRole("dialog");
+	dialog = page.getByRole("dialog", {
+		name: "Prepare launch checklist",
+		exact: true,
+	});
 	await expect(
 		dialog.getByText("Comment deleted", { exact: true }),
 	).toBeVisible();

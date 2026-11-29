@@ -385,6 +385,7 @@ export function ProfileUpload({
 	currentFileId,
 	targetMemberId,
 	staged = false,
+	disabled = false,
 	onBusyChange,
 	onUploaded,
 	onRemove,
@@ -393,6 +394,7 @@ export function ProfileUpload({
 	currentFileId?: string;
 	targetMemberId?: string;
 	staged?: boolean;
+	disabled?: boolean;
 	onBusyChange?: (busy: boolean) => void;
 	onUploaded: (id: string) => Promise<void>;
 	onRemove?: () => Promise<void>;
@@ -405,6 +407,7 @@ export function ProfileUpload({
 	const [choosing, setChoosing] = useState(false);
 	const [search, setSearch] = useState("");
 	const preparedPictures = useRef(new Map<string, string>());
+	const inFlight = useRef(false);
 	const queryClient = useQueryClient();
 	const query = useQuery({
 		queryKey: ["files", "profile-picker", memberId],
@@ -452,6 +455,8 @@ export function ProfileUpload({
 		setChoosing(false);
 	}
 	async function perform(action: () => Promise<void>, message: string) {
+		if (disabled || inFlight.current) return;
+		inFlight.current = true;
 		setBusy(true);
 		onBusyChange?.(true);
 		setError("");
@@ -462,6 +467,7 @@ export function ProfileUpload({
 		} catch (error) {
 			setError(errorMessage(error));
 		} finally {
+			inFlight.current = false;
 			setBusy(false);
 			onBusyChange?.(false);
 			setInputKey((key) => key + 1);
@@ -480,7 +486,7 @@ export function ProfileUpload({
 						className="file-input file-input-bordered w-full"
 						type="file"
 						accept="image/png,image/jpeg,image/webp"
-						disabled={busy}
+						disabled={busy || disabled}
 						onChange={(event) => {
 							const file = event.target.files?.[0];
 							if (!file) return;
@@ -512,7 +518,7 @@ export function ProfileUpload({
 			<button
 				type="button"
 				className="btn btn-outline btn-sm w-fit"
-				disabled={busy}
+				disabled={busy || disabled}
 				aria-expanded={choosing}
 				onClick={() => setChoosing((value) => !value)}
 			>
@@ -569,7 +575,7 @@ export function ProfileUpload({
 										<button
 											type="button"
 											className="btn btn-outline btn-sm mt-2 w-full"
-											disabled={busy}
+											disabled={busy || disabled}
 											aria-label={`Use ${item.name}`}
 											onClick={() =>
 												void perform(
@@ -600,8 +606,15 @@ export function ProfileUpload({
 				<button
 					type="button"
 					className="btn btn-ghost btn-sm w-fit"
-					disabled={busy}
-					onClick={() => void perform(onRemove, "Profile picture removed.")}
+					disabled={busy || disabled}
+					onClick={() =>
+						void perform(
+							onRemove,
+							staged
+								? "Picture removal selected. Save changes to apply it."
+								: "Profile picture removed.",
+						)
+					}
 				>
 					<ActionIcon name="close" />
 					Remove uploaded picture

@@ -152,7 +152,7 @@ test("command dismissal preserves a section filter and shortcuts do not interrup
 	const { token } = await office.bootstrap(true);
 	await signIn(page, token);
 	await page.goto("/customers");
-	const filter = page.getByRole("textbox", {
+	const filter = page.getByRole("searchbox", {
 		name: "Search customers",
 		exact: true,
 	});

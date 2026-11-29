@@ -4,7 +4,12 @@ Both human and AI members have a plain-text bio and optional profile picture. Ex
 
 ## Editing
 
-Admins can add or update a bio and picture through Team's member editor. Every active user, including Viewer, can edit only their own bio and picture under Settings → Your profile. This limited self-service action does not grant permission to modify team membership, names, roles, account status, passwords or keys. Saving a profile does not rotate an AI key or change its authenticated identity.
+Admins can add or update a bio and picture through Team's member editor. Every active user, including Viewer, can edit only their own bio and picture under Settings → Your profile or Team → their own details → Edit my profile. This limited self-service action does not grant permission to modify team membership, names, roles, account status, passwords or keys. Saving a profile does not rotate an AI key or change its authenticated identity.
+
+The shared self-profile editor keeps unsaved fields when workspace data refreshes.
+If the saved profile changes elsewhere, an explicit **Reload saved profile** action
+replaces the draft. Pending profile saves block picture changes and repeated
+submission. A failed save keeps the draft for a deliberate retry.
 
 `SaveMember` remains an Admin-only whole-record replacement, so API clients updating a member should include the current bio/avatar fields they want to keep. `SaveProfile` changes only the authenticated member and accepts `bio`, `avatarUrl` and `avatarFileId`; send the values to retain, using empty strings to clear them. `avatarUrl` and `avatarFileId` are mutually exclusive. The response returns the updated member. It uses the ordinary typed engine command, permission checks, serialized actor and event commit, without direct storage writes.
 
