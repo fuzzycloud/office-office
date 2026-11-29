@@ -1,12 +1,67 @@
 @import "tailwindcss";
+@import "@fontsource/noto-sans/latin-400.css";
+@import "@fontsource/noto-sans/latin-600.css";
+@import "@fontsource/noto-sans/latin-700.css";
 @plugin "daisyui" {
 	themes: all;
 }
 
 :root {
-	font-family: ui-sans-serif, system-ui, sans-serif;
+	--office-font: "Noto Sans", ui-sans-serif, system-ui, sans-serif;
+	--office-space-1: 0.25rem;
+	--office-space-2: 0.5rem;
+	--office-space-3: 0.75rem;
+	--office-space-4: 1rem;
+	--office-space-6: 1.5rem;
+	--office-control-height: 2.25rem;
+	--office-touch-target: 2.75rem;
+	--office-border: var(--color-base-300);
+	--office-surface: var(--color-base-100);
+	--office-surface-muted: var(--color-base-200);
+	--office-text: var(--color-base-content);
+	font-family: var(--office-font);
 	font-synthesis: none;
 	text-rendering: optimizeLegibility;
+}
+
+.office-field :is(input, select, textarea) {
+	min-height: var(--office-control-height);
+}
+.office-field [aria-invalid="true"] {
+	border-color: var(--color-error);
+}
+.office-dialog .modal-box {
+	border: 1px solid var(--office-border);
+	background: var(--office-surface);
+	color: var(--office-text);
+}
+.office-tabs .tab {
+	min-height: var(--office-control-height);
+}
+.office-toast {
+	position: fixed;
+	bottom: var(--office-space-4);
+	right: var(--office-space-4);
+	z-index: 60;
+	max-width: min(28rem, calc(100vw - 2rem));
+}
+@media (pointer: coarse) {
+	:root {
+		--office-control-height: var(--office-touch-target);
+	}
+	:where(.btn, .tab, .input, .select, .textarea) {
+		min-height: var(--office-touch-target);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
 }
 
 html {
@@ -582,7 +637,7 @@ textarea {
 }
 .report-prose {
 	padding-block: 1.6rem;
-	font-family: ui-serif, Georgia, serif;
+	font-family: var(--office-font);
 	font-size: 1.04rem;
 	line-height: 1.8;
 }
@@ -590,7 +645,7 @@ textarea {
 .report-prose h3,
 .report-prose h4 {
 	margin: 1.8em 0 0.55em;
-	font-family: ui-sans-serif, system-ui, sans-serif;
+	font-family: var(--office-font);
 	font-weight: 700;
 	line-height: 1.25;
 }
