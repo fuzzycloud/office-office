@@ -131,6 +131,8 @@ export function matchingMembers(members: Member[], query: string) {
 	);
 }
 export function sourceHref(kind: string, id: string, revision = 0) {
+	if (kind === "notification")
+		return `/notifications?${new URLSearchParams({ notificationId: id })}`;
 	const route =
 		kind === "report"
 			? "reports"

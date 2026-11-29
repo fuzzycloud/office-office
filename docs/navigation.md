@@ -39,7 +39,7 @@ and Enter select commands. The shortcut ignores editable controls, IME compositi
 and an already open modal. App supplies authorized sections and supported create
 callbacks; the command menu performs no RPCs and owns no permission policy.
 Viewers retain Team read access and omit business/admin create actions. Global
-quick creation supports members, customers, projects and queue posts only where
+quick creation supports members, customers, projects, notifications and queue posts only where
 the existing permission and connection prerequisites are met. Task/report creation
 retains its existing contextual flow.
 
@@ -70,3 +70,19 @@ explicit project/board/task sources offer recovery without choosing another reco
 Project-only search changes avoid workspace revalidation on every keystroke;
 entering the section still revalidates data. Global project creation merges into
 existing project context so cancellation keeps that context.
+
+## Attention workflow context
+
+`notifications/search.ts` validates optional `scope`, `status`, `notificationId`,
+`offset`, `activityOffset` and `compose` selectors alongside existing source links.
+The default is My inbox, with a clean `/notifications` URL. Scope, status,
+selection and pagination use browser history and survive reload. Office activity
+has its own page offset and remains separate from notification status/read state.
+Search-only changes do not revalidate the full workspace; route entry still does.
+
+The selected notification opens in a desktop context pane and a modal below
+1100px. One mounted content tree preserves its draft when resizing. Mode changes
+wait for an already open command, bell or composer dialog to close, preserving
+modal order. Closing selection preserves filters and returns focus to its row
+when present. Notification links select current state by exact ID; report/file
+source links continue to carry their exact historical revision.

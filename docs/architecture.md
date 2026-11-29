@@ -13,7 +13,7 @@ Office Office is a shared business workspace for humans and AI. It provides offi
 
 The React application uses TanStack Router file-based routes for section URLs and the generated ConnectRPC client for data. Route entry revalidates the shared TanStack Query cache rather than retaining React-only page state indefinitely; browser history and direct section reloads are supported. See [navigation and refresh](navigation.md). Axum serves the RPC service under `/rpc`, the UI and a health route. Protobuf is the transport contract. The browser and agents use the same RPC policy; UI checks are convenience, not an authorization boundary. The Streamable HTTP MCP adapter at `/mcp` calls the same actor commands and authorization policy.
 
-The TypeScript domain client exposes named async functions through `apps/web/src/api.ts`, backed by domain modules under `apps/web/src/api/`. `createOfficeClient(transport)` constructs the same domain API for an explicit Connect transport without importing browser session state. The browser adapter alone owns cookies, CSRF headers and cross-tab session invalidation. Single-record reads return records directly; lists preserve pagination and mutation receipts retain meaningful multi-record results. `GetMember` and `GetTask` read only the requested record through the actor and current module permissions, without loading a workspace snapshot. These reads append no events or activity. Heterogeneous conversation links still use `ResolveSource`.
+The TypeScript domain client exposes named async functions through `apps/web/src/api.ts`, backed by domain modules under `apps/web/src/api/`. `createOfficeClient(transport)` constructs the same domain API for an explicit Connect transport without importing browser session state. The browser adapter alone owns cookies, CSRF headers and cross-tab session invalidation. Single-record reads return records directly; lists preserve pagination and mutation receipts retain meaningful multi-record results. `GetMember` and `GetTask` read only the requested record through the actor and current module permissions, without loading a workspace snapshot. These reads append no events or activity. `GetNotification` reads one current record for its sender, recipient or current Admin, independently of source availability and without side effects. Heterogeneous conversation source links still use `ResolveSource`.
 
 The workspace experience overhaul retains React. The [framework-readiness decision](decisions.md#keep-react-for-the-workspace-overhaul--2026-11-29) records the published Solid 2 dependency gate, the no-go result and conditions for reconsideration. The domain client remains independent of that rendering choice.
 
@@ -177,3 +177,21 @@ root/member `Cargo.toml`, `package.json`, and `apps/web/package.json`; lockfiles
 | Read markers do not resolve work | Pending attention persists until an explicit resolution (`apps/server/src/notifications.rs`). |
 | Project IDs do not grant isolation | Authorization currently uses module roles; project membership ACLs are deferred (`docs/roles.md`). |
 | Operator scripts contain private settings | Deployment configuration stays outside the public repository (`docs/hosting.md`). |
+
+### Attention views and project conversation intent
+
+Home and the header bell share the authenticated inbox summary; unread and
+unresolved attention remain separate. `notifications/` owns validated URL state,
+compact rows, focused detail reads and the response composer. `ui/ContextPanel`
+preserves one detail tree across desktop and modal layouts. Response actions use
+the viewed revision; changed claims/results require explicit reload, keeping
+unsent notes. Current principals quarantine cached third-party records after an
+Admin role is removed. Activity retains its own authorized feed and page offset.
+
+Project discussions freeze the source message revision/body when conversion or
+deletion opens. A conversion captures its board/first column and retains the first
+submitted payload for retries, including recovery after a lost successful
+response. It checks the returned task/message link before clearing the form;
+editing an attempted conversion requires cancel and reopening the source. This
+uses the existing durable conversion command and adds no execution or provider
+actions.

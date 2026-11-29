@@ -1,5 +1,6 @@
 /* Keep page chrome from overlapping a tall component capture. */
 .navbar,
-.workspace-header {
+.workspace-header,
+.workspace-skip {
 	visibility: hidden;
 }

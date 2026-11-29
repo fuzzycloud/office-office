@@ -400,6 +400,48 @@ test("Approved office screens retain layout and SVG icons", async ({
 		stylePath: resolve(__dirname, "component-screenshot.css"),
 	});
 
+	const { message: projectMessage } = await rpc(
+		office,
+		"SaveProjectMessage",
+		{
+			message: {
+				projectId: project.id,
+				body: "Sample project context: verify the research sources before planning the next task.",
+			},
+			expectedRevision: 0,
+		},
+		agentToken,
+	);
+	await rpc(
+		office,
+		"SaveProjectMessage",
+		{
+			message: {
+				projectId: project.id,
+				parentId: projectMessage.id,
+				body: "Sample reply: I will check the published evidence and share the findings.",
+			},
+			expectedRevision: 0,
+		},
+		token,
+	);
+	await page.goto(
+		`/projects?sourceKind=project_message&sourceId=${projectMessage.id}`,
+	);
+	const discussion = page.getByRole("region", {
+		name: "Project discussion",
+		exact: true,
+	});
+	await expect(
+		discussion.getByText(
+			"Sample reply: I will check the published evidence and share the findings.",
+			{ exact: true },
+		),
+	).toBeVisible();
+	await ready(page);
+	await expect(discussion).toHaveScreenshot("project-discussion.png", {
+		stylePath: resolve(__dirname, "component-screenshot.css"),
+	});
 	await page.goto("/team");
 	await page
 		.getByRole("row")
@@ -448,9 +490,55 @@ test("Approved office screens retain layout and SVG icons", async ({
 		stylePath: resolve(__dirname, "component-screenshot.css"),
 	});
 
+	await page.goto("/");
+	await expect(
+		page
+			.getByRole("region", { name: "Needs attention", exact: true })
+			.getByRole("link", {
+				name: "Open notification: Sample: choose the next research question",
+				exact: true,
+			}),
+	).toBeVisible();
+	await ready(page);
+	await expect(page).toHaveScreenshot("home-attention.png");
+	await page.goto("/notifications");
+	await expect(
+		page.getByRole("button", {
+			name: "Open notification: Sample: choose the next research question",
+			exact: true,
+		}),
+	).toBeVisible();
+	await ready(page);
+	await expect(page).toHaveScreenshot("notification-inbox.png");
+	await page
+		.getByRole("button", {
+			name: "Open notification: Sample: choose the next research question",
+			exact: true,
+		})
+		.click();
+	await expect(
+		page.getByRole("article", {
+			name: "Sample: choose the next research question",
+			exact: true,
+		}),
+	).toBeVisible();
+	await ready(page);
+	await expect(page).toHaveScreenshot("notification-detail.png");
+	await page
+		.getByRole("button", { name: "Close notification details", exact: true })
+		.click();
+	await page.getByRole("tab", { name: "Office activity", exact: true }).click();
+	await expect(
+		page.getByRole("region", { name: "Office activity history", exact: true }),
+	).toBeVisible();
+	await ready(page);
+	await expect(page).toHaveScreenshot("office-activity.png");
 	await page.goto("/notifications");
 	await page.getByRole("button", { name: /Notifications, 3 unread/ }).click();
-	const panel = page.getByRole("dialog", { name: "Office notifications" });
+	const panel = page.getByRole("dialog", {
+		name: "Notifications",
+		exact: true,
+	});
 	await expect(
 		panel.getByText("Sample: choose the next research question", {
 			exact: true,

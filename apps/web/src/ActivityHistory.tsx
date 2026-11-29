@@ -1,17 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { listActivity, type Workspace } from "./api";
 import MemberAvatar from "./MemberAvatar";
 import SourceLink from "./SourceLink";
 
 export default function ActivityHistory({
 	workspace,
+	offset,
+	onOffsetChange,
 }: {
 	workspace: Workspace;
+	offset: number;
+	onOffsetChange: (offset: number) => void;
 }) {
-	const [offset, setOffset] = useState(0);
 	const query = useQuery({
-		queryKey: ["activity", "history", offset],
+		queryKey: [
+			"activity",
+			"history",
+			workspace.currentUser.id,
+			workspace.currentUser.role,
+			offset,
+		],
 		queryFn: () => listActivity(offset, 20),
 		retry: false,
 		refetchInterval: 20000,
@@ -87,16 +95,26 @@ export default function ActivityHistory({
 						className="flex flex-wrap justify-between gap-3 items-center"
 					>
 						<p className="text-sm">
-							{query.data.totalCount
+							{query.data.entries.length
 								? `${offset + 1}–${offset + query.data.entries.length} of ${query.data.totalCount}`
-								: "0 changes"}
+								: `0 on this page · ${query.data.totalCount} total`}
 						</p>
 						<div className="flex gap-2">
+							{offset > 0 && !query.data.entries.length && (
+								<button
+									type="button"
+									className="btn btn-sm"
+									disabled={query.isFetching}
+									onClick={() => onOffsetChange(0)}
+								>
+									First activity page
+								</button>
+							)}
 							<button
 								type="button"
 								className="btn btn-sm"
 								disabled={!offset || query.isFetching}
-								onClick={() => setOffset(Math.max(0, offset - 20))}
+								onClick={() => onOffsetChange(Math.max(0, offset - 20))}
 							>
 								Previous activity
 							</button>
@@ -104,7 +122,7 @@ export default function ActivityHistory({
 								type="button"
 								className="btn btn-sm"
 								disabled={!query.data.nextOffset || query.isFetching}
-								onClick={() => setOffset(query.data.nextOffset)}
+								onClick={() => onOffsetChange(query.data.nextOffset)}
 							>
 								Next activity
 							</button>

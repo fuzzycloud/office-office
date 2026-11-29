@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import MemberAvatar from "./MemberAvatar";
+import { Link } from "@tanstack/react-router";
+import { useId, useState } from "react";
 import ActionIcon from "./ActionIcon";
 import {
 	listActivity,
-	listNotifications,
-	updateNotification,
 	type Notification,
+	updateNotification,
 	type Workspace,
 } from "./api";
+import MemberAvatar from "./MemberAvatar";
+import { useInbox } from "./notifications/inbox";
 import SourceLink from "./SourceLink";
+import { Dialog } from "./ui/Dialog";
 
 export default function NotificationBell({
 	workspace,
@@ -17,32 +19,16 @@ export default function NotificationBell({
 	workspace: Workspace;
 }) {
 	const [open, setOpen] = useState(false);
-	const dialog = useRef<HTMLDialogElement>(null);
-	const opener = useRef<HTMLButtonElement>(null);
-	const wasOpen = useRef(false);
+	const titleId = useId();
 	const cache = useQueryClient();
-	const inbox = useQuery({
-		queryKey: ["notifications", "bell", workspace.currentUser.id],
-		queryFn: async () => {
-			const all: Notification[] = [];
-			let offset = 0;
-			do {
-				const page = await listNotifications({
-					scope: "inbox",
-					status: "",
-					pageSize: 100,
-					offset,
-				});
-				all.push(...page.notifications);
-				offset = page.nextOffset;
-			} while (offset);
-			return all;
-		},
-		refetchInterval: 20000,
-		retry: false,
-	});
+	const inbox = useInbox(workspace.currentUser.id);
 	const activity = useQuery({
-		queryKey: ["activity", "bell"],
+		queryKey: [
+			"activity",
+			"bell",
+			workspace.currentUser.id,
+			workspace.currentUser.role,
+		],
 		queryFn: () => listActivity(0, 8),
 		enabled: open,
 		refetchInterval: 20000,
@@ -58,18 +44,13 @@ export default function NotificationBell({
 				note: "",
 			}),
 		onSuccess: async () => {
-			await cache.invalidateQueries({ queryKey: ["notifications"] });
+			await Promise.all([
+				cache.invalidateQueries({ queryKey: ["notifications"] }),
+				cache.invalidateQueries({ queryKey: ["activity"] }),
+			]);
 		},
 	});
-	useEffect(() => {
-		if (open) dialog.current?.showModal();
-		else if (wasOpen.current) {
-			dialog.current?.close();
-			opener.current?.focus();
-		}
-		wasOpen.current = open;
-	}, [open]);
-	const unread = inbox.data?.filter((n) => n.readAt === 0n).length || 0;
+	const unread = inbox.data?.filter((n) => n.readAt === 0n).length;
 	const attention =
 		inbox.data?.filter(
 			(n) => ["pending", "claimed"].includes(n.status) && n.kind !== "notice",
@@ -79,16 +60,19 @@ export default function NotificationBell({
 	return (
 		<>
 			<button
-				ref={opener}
 				type="button"
 				className="btn btn-ghost btn-circle relative"
-				aria-label={`Notifications, ${unread} unread`}
+				aria-label={
+					unread === undefined
+						? "Notifications"
+						: `Notifications, ${unread} unread`
+				}
 				aria-haspopup="dialog"
 				aria-expanded={open}
 				onClick={() => setOpen(!open)}
 			>
 				<ActionIcon name="bell" size={22} />
-				{unread > 0 && (
+				{typeof unread === "number" && unread > 0 && (
 					<span
 						className="badge badge-primary badge-xs absolute right-0 top-0"
 						aria-hidden="true"
@@ -98,24 +82,28 @@ export default function NotificationBell({
 				)}
 			</button>
 			{open && (
-				<dialog
-					ref={dialog}
-					className="modal modal-bottom sm:modal-middle"
-					aria-label="Office notifications"
-					onCancel={(event) => {
-						event.preventDefault();
-						setOpen(false);
-					}}
+				<Dialog
+					labelledBy={titleId}
+					busy={markRead.isPending}
+					onClose={() => setOpen(false)}
+					className="modal-bottom sm:modal-middle"
 				>
 					<div className="modal-box w-full max-w-2xl max-h-[85dvh] p-0">
 						<header className="flex items-center justify-between p-4 border-b border-base-300">
 							<div>
-								<h2 className="font-semibold text-xl">Notifications</h2>
+								<h2 id={titleId} className="font-semibold text-xl">
+									Notifications
+								</h2>
 								<p className="text-sm text-base-content/65">
-									{unread} unread · {attention.length} need attention
+									{inbox.isPending
+										? "Loading your inbox…"
+										: inbox.isError
+											? "Inbox unavailable"
+											: `${unread} unread · ${attention.length} need attention`}
 								</p>
 							</div>
 							<button
+								type="button"
 								className="btn btn-ghost btn-square btn-sm"
 								aria-label="Close notifications"
 								onClick={() => setOpen(false)}
@@ -135,6 +123,7 @@ export default function NotificationBell({
 									<p role="alert">
 										Could not load notifications.{" "}
 										<button
+											type="button"
 											className="link"
 											onClick={() => void inbox.refetch()}
 										>
@@ -194,6 +183,7 @@ export default function NotificationBell({
 													)}
 													{n.readAt === 0n && (
 														<button
+															type="button"
 															className="btn btn-ghost btn-xs"
 															disabled={markRead.isPending}
 															onClick={() => markRead.mutate(n)}
@@ -201,13 +191,14 @@ export default function NotificationBell({
 															Mark read
 														</button>
 													)}
-													<a
+													<Link
 														className="link text-sm"
-														href="/notifications"
+														to="/notifications"
+														search={{ notificationId: n.id, scope: "inbox" }}
 														onClick={() => setOpen(false)}
 													>
 														Respond
-													</a>
+													</Link>
 												</div>
 											</li>
 										))}
@@ -223,8 +214,17 @@ export default function NotificationBell({
 												key={n.id}
 												className="py-2 flex items-center justify-between gap-2"
 											>
-												<span className="text-sm">{n.title}</span>
+												<Link
+													className="link text-sm"
+													to="/notifications"
+													search={{ notificationId: n.id, scope: "inbox" }}
+													aria-label={`Open notification: ${n.title}`}
+													onClick={() => setOpen(false)}
+												>
+													{n.title}
+												</Link>
 												<button
+													type="button"
 													className="btn btn-ghost btn-xs"
 													disabled={markRead.isPending}
 													onClick={() => markRead.mutate(n)}
@@ -249,6 +249,7 @@ export default function NotificationBell({
 									<p role="alert" className="text-sm">
 										Could not load activity.{" "}
 										<button
+											type="button"
 											className="link"
 											onClick={() => void activity.refetch()}
 										>
@@ -315,17 +316,7 @@ export default function NotificationBell({
 							</a>
 						</footer>
 					</div>
-					<form
-						method="dialog"
-						className="modal-backdrop"
-						onSubmit={(event) => {
-							event.preventDefault();
-							setOpen(false);
-						}}
-					>
-						<button>Close notifications</button>
-					</form>
-				</dialog>
+				</Dialog>
 			)}
 		</>
 	);

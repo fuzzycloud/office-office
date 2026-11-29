@@ -9,6 +9,14 @@ test("focused reads unwrap their domain records and preserve request IDs", async
 		createRouterTransport((router) =>
 			router.service(OfficeService, {
 				getMember: (req) => ({ member: { id: req.id, name: "Ada" } }),
+				getNotification: (req) => ({
+					notification: {
+						id: req.id,
+						title: "Review request",
+						status: "pending",
+						revision: 3,
+					},
+				}),
 				getProject: (req) => ({
 					project: { id: req.id, name: "Launch", revision: 3 },
 				}),
@@ -24,6 +32,12 @@ test("focused reads unwrap their domain records and preserve request IDs", async
 			}),
 		),
 	);
+	expect(await api.getNotification("notification-4")).toMatchObject({
+		id: "notification-4",
+		title: "Review request",
+		status: "pending",
+		revision: 3,
+	});
 	expect(await api.getMember("member-1")).toMatchObject({
 		id: "member-1",
 		name: "Ada",
@@ -52,6 +66,7 @@ test("focused reads unwrap their domain records and preserve request IDs", async
 
 for (const record of [
 	"member",
+	"notification",
 	"project",
 	"board",
 	"task",
@@ -62,6 +77,7 @@ for (const record of [
 			createRouterTransport((router) =>
 				router.service(OfficeService, {
 					getMember: () => ({}),
+					getNotification: () => ({}),
 					getProject: () => ({}),
 					getBoard: () => ({}),
 					getTask: () => ({}),
@@ -71,6 +87,7 @@ for (const record of [
 		);
 		const read = {
 			member: api.getMember,
+			notification: api.getNotification,
 			project: api.getProject,
 			board: api.getBoard,
 			task: api.getTask,
@@ -186,6 +203,37 @@ test("project, board and task saves reject missing saved records", async () => {
 	await expect(api.saveTask(task)).rejects.toThrow(/missing/i);
 });
 
+test("notification writes reject empty fanout and missing update receipts", async () => {
+	const api = createOfficeClient(
+		createRouterTransport((router) =>
+			router.service(OfficeService, {
+				createNotification: () => ({ notifications: [] }),
+				updateNotification: () => ({}),
+			}),
+		),
+	);
+	await expect(
+		api.createNotification({
+			requestId: "notification-create-1",
+			title: "Review request",
+			body: "Please review this item.",
+			kind: "response_request",
+			recipientIds: ["member-1"],
+			sourceKind: "task",
+			sourceId: "task-1",
+		}),
+	).rejects.toThrow();
+	await expect(
+		api.updateNotification({
+			id: "notification-1",
+			expectedRevision: 1,
+			action: "read",
+			claimId: "",
+			note: "",
+		}),
+	).rejects.toThrow();
+});
+
 test("list results retain totals and continuation offsets", async () => {
 	const api = createOfficeClient(
 		createRouterTransport((router) =>
@@ -250,12 +298,18 @@ test("RPC errors keep their status code", async () => {
 	const api = createOfficeClient(
 		createRouterTransport((router) =>
 			router.service(OfficeService, {
+				getNotification: () => {
+					throw new ConnectError("Forbidden", Code.PermissionDenied);
+				},
 				getReport: () => {
 					throw new ConnectError("Forbidden", Code.PermissionDenied);
 				},
 			}),
 		),
 	);
+	await expect(api.getNotification("private")).rejects.toMatchObject({
+		code: Code.PermissionDenied,
+	});
 	await expect(api.getReport("private")).rejects.toMatchObject({
 		code: Code.PermissionDenied,
 	});
@@ -266,6 +320,14 @@ for (const mode of ["signal", "timeout"] as const) {
 		const api = createOfficeClient(
 			createRouterTransport((router) =>
 				router.service(OfficeService, {
+					getNotification: async (_req, context) => {
+						await new Promise<void>((resolve) =>
+							context.signal.addEventListener("abort", () => resolve(), {
+								once: true,
+							}),
+						);
+						return { notification: { id: "late" } };
+					},
 					getMember: async (_req, context) => {
 						await new Promise<void>((resolve) =>
 							context.signal.addEventListener("abort", () => resolve(), {
@@ -282,8 +344,15 @@ for (const mode of ["signal", "timeout"] as const) {
 			"slow",
 			mode === "signal" ? { signal: controller.signal } : { timeoutMs: 10 },
 		);
+		const notificationPending = api.getNotification(
+			"slow",
+			mode === "signal" ? { signal: controller.signal } : { timeoutMs: 10 },
+		);
 		if (mode === "signal") controller.abort();
 		await expect(pending).rejects.toMatchObject({
+			code: mode === "signal" ? Code.Canceled : Code.DeadlineExceeded,
+		});
+		await expect(notificationPending).rejects.toMatchObject({
 			code: mode === "signal" ? Code.Canceled : Code.DeadlineExceeded,
 		});
 	});

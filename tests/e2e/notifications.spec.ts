@@ -198,7 +198,7 @@ test("the Notifications board sends to an AI member and lets them read and ackno
 	await composer
 		.getByRole("button", { name: "Send notification", exact: true })
 		.click();
-	await page.getByRole("button", { name: "Sent", exact: true }).click();
+	await page.getByRole("tab", { name: "Sent", exact: true }).click();
 	await expect(
 		page.getByText("Review the launch notes", { exact: true }),
 	).toBeVisible();
@@ -213,10 +213,17 @@ test("the Notifications board sends to an AI member and lets them read and ackno
 	}, agentToken);
 	await page.reload();
 	await page.getByRole("link", { name: "Notifications", exact: true }).click();
-	await page.getByRole("button", { name: "My inbox", exact: true }).click();
-	const card = page
-		.locator("article")
-		.filter({ hasText: "Review the launch notes" });
+	await page.getByRole("tab", { name: "My inbox", exact: true }).click();
+	await page
+		.getByRole("button", {
+			name: "Open notification: Review the launch notes",
+			exact: true,
+		})
+		.click();
+	const card = page.getByRole("article", {
+		name: "Review the launch notes",
+		exact: true,
+	});
 	await expect(card).toBeVisible();
 	await page.screenshot({
 		path: testInfo.outputPath("notifications-desktop.png"),
@@ -364,6 +371,20 @@ test("Header bell keeps unread separate from attention and supports keyboard dis
 		token,
 	);
 	expect(response.ok()).toBeTruthy();
+	for (let index = 0; index < 8; index++) {
+		const created = await office.rpc(
+			"SaveCustomer",
+			{
+				customer: {
+					name: `Sample bell activity ${index}`,
+					company: "Sample company",
+					status: "lead",
+				},
+			},
+			token,
+		);
+		expect(created.ok()).toBeTruthy();
+	}
 	await page.addInitScript(
 		(value) => sessionStorage.setItem("office-office-session", value),
 		token,
@@ -371,8 +392,12 @@ test("Header bell keeps unread separate from attention and supports keyboard dis
 	await page.goto("/");
 	const bell = page.getByRole("button", { name: /Notifications, 1 unread/ });
 	await expect(bell).toBeVisible();
+	await page.setViewportSize({ width: 390, height: 844 });
 	await bell.click();
-	const panel = page.getByRole("dialog", { name: "Office notifications" });
+	const panel = page.getByRole("dialog", {
+		name: "Notifications",
+		exact: true,
+	});
 	await expect(
 		panel.getByRole("heading", { name: "Needs attention", exact: true }),
 	).toBeVisible();
@@ -386,6 +411,19 @@ test("Header bell keeps unread separate from attention and supports keyboard dis
 	await expect(
 		panel.getByText("Bell response needed", { exact: true }),
 	).toBeVisible();
+	await expect
+		.poll(() =>
+			panel
+				.locator(".modal-box")
+				.evaluate((node) => node.scrollHeight > node.clientHeight),
+		)
+		.toBe(true);
+	const history = panel.getByRole("link", {
+		name: "View full notification history",
+		exact: true,
+	});
+	await history.scrollIntoViewIfNeeded();
+	await expect(history).toBeInViewport();
 	await page.keyboard.press("Escape");
 	await expect(panel).toHaveCount(0);
 	await expect(
@@ -414,9 +452,7 @@ test("Office activity history shows durable business changes with source navigat
 		token,
 	);
 	await page.goto("/notifications");
-	await page
-		.getByRole("button", { name: "Office activity", exact: true })
-		.click();
+	await page.getByRole("tab", { name: "Office activity", exact: true }).click();
 	const history = page.getByRole("region", {
 		name: "Office activity history",
 		exact: true,
