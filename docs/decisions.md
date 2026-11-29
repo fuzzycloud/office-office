@@ -32,3 +32,62 @@ governs:
 **Placement**: Domain factories live in `apps/web/src/api/`, with a stable browser-facing `api.ts` export surface. Focused member/task reads use additive protobuf RPCs and actor handlers in `apps/server/src`.
 **Constraints applied**: Preserve shared human/AI authorization, cookie/CSRF and session safety, generated clients, the actor/SQLite boundary and meaningful mutation receipts. Lists keep their pagination and UI caches remain in the query layer.
 **Deferred**: The UI overhaul, framework migration and unrelated read endpoints remain separate milestone issues. No second backend or generated-client edits are introduced.
+
+## Keep React for the workspace overhaul — 2026-11-29
+
+**Decision**: Retain React for milestone 1. Solid 2 is a credible future option,
+but does not pass this project's supported-dependency gate today. This closes
+the migration-readiness evaluation in issue #29 with a no-go result.
+
+**Context**: The owner invited reconsidering the UI framework during a complete
+experience overhaul. Solid 2's async reactive graph and smaller primitive API
+could simplify UI code. Core stability alone does not establish compatibility
+with the routing, caching, forms, menus and tests this application needs.
+
+**Evidence**: The npm registry's published `latest` versions were checked on
+2026-11-29, separately from repository main-branch manifests:
+
+| Area | Current application | Published candidate / readiness |
+| --- | --- | --- |
+| Rendering | React / React DOM 19.2.8 | `solid-js` 2.0.4 is stable; component lifecycle and reactive reads require a port. |
+| Routing | `@tanstack/react-router` 1.170.45 | `@tanstack/solid-router` 1.170.43 declares `solid-js: ^1.9.10`. This does not support 2.x. |
+| Server-state cache | `@tanstack/react-query` 5.101.4 | `@tanstack/solid-query` 5.108.4 declares `solid-js: ^1.6.0`. This does not support 2.x. |
+| Forms / validation | `@tanstack/react-form` 1.33.3 and Valibot 1.4.2 | `@tanstack/solid-form` 1.33.6 declares `solid-js: ^1.9.9`. Valibot is reusable, but the form binding is not qualified for 2.x. |
+| Floating menus / mentions | `@floating-ui/react` 0.27.20 | The current binding is React-specific. A Solid-compatible binding or DOM-based replacement needs separate accessibility and interaction validation. |
+| Icons / accessible controls | `lucide-react` 1.58.0 and existing React components | Replace React bindings and port focus/dialog/keyboard behavior; no claim that all alternative libraries are incompatible. |
+| Build / tests | Vite 8.2.0, TypeScript 7.0.2, React plugin and real-server Playwright scenarios | A Solid compiler/plugin configuration must be qualified with exact versions. Browser workflows, source links, drafts and session-boundary tests must remain green. |
+| Data / domain API | ConnectRPC 2.1.2 and named async domain functions | Reusable through `createOfficeClient(transport)` without browser globals. A new JavaScript backend or server-functions boundary is unnecessary. |
+
+**Deciding constraint**: Adopting Solid now would mean replacing or forcing the
+existing TanStack integrations while also rebuilding every screen. That adds
+unverified lifecycle, cache and form behavior to work whose primary objective
+is a reliable daily UI. The milestone does not require a framework migration.
+
+**Measured results and effort**: No Solid prototype or comparative performance
+benchmark was run: the published-dependency gate failed first. No bundle-size,
+latency or productivity improvement is claimed. Migration effort remains
+unestimated; it includes all React components/routes, form and query bindings,
+floating controls and critical workflow regression tests, not just JSX changes.
+Do not bypass peer ranges, maintain framework forks or leave two permanent UIs.
+
+**Placement and constraints applied**: Record the choice here and keep the
+current frontend dependencies. Shared client modules remain framework independent;
+Rust, SQLite, katha/kathputli and shared human/AI RPC authorization are unchanged.
+The overhaul must fix and test actual workflows; a framework change would not
+itself resolve the existing UI defects.
+
+**Reconsider when**: A supported, published Solid 2 stack covers the required
+capabilities without compatibility overrides, and a bounded real-RPC task
+list/detail/edit prototype demonstrates enough maintainability or measured user
+benefit to justify the port. That prototype must test deep links/history, forms,
+keyboard/focus, cache refresh, failed optimistic writes, cancellation and account
+switches. A go also needs a staged migration/rollback plan before shared
+foundations are switched. Until then, proceed with the React overhaul.
+
+Sources: [Solid release announcement](https://www.solidjs.com/blog/solid-2-0-the-long-hold/),
+[Solid 2.0.4 metadata](https://registry.npmjs.org/solid-js/2.0.4),
+[Solid Router metadata](https://registry.npmjs.org/@tanstack%2fsolid-router/1.170.43),
+[Solid Query metadata](https://registry.npmjs.org/@tanstack%2fsolid-query/5.108.4),
+[Solid Form metadata](https://registry.npmjs.org/@tanstack%2fsolid-form/1.33.6),
+and `apps/web/package.json`. The peer-range evidence is dated, not a permanent
+claim about the ecosystem.
