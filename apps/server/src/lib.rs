@@ -482,6 +482,11 @@ enum Command {
         ListReportReviewsRequest,
         oneshot::Sender<Result<ListReportReviewsResponse, ConnectError>>,
     ),
+    GetNotification(
+        String,
+        String,
+        oneshot::Sender<Result<Notification, ConnectError>>,
+    ),
     ListNotifications(
         String,
         ListNotificationsRequest,
@@ -2429,6 +2434,12 @@ impl Actor for WorkspaceActor {
     type Msg = Command;
     async fn handle(&mut self, message: Command) {
         match message {
+            Command::GetNotification(token, id, tx) => {
+                let result = self
+                    .user(&token)
+                    .and_then(|actor| self.get_notification_as(&actor, &id));
+                let _ = tx.send(result);
+            }
             Command::ListNotifications(token, request, tx) => {
                 let _ = tx.send(
                     self.user(&token)
@@ -3300,6 +3311,20 @@ impl OfficeService for OfficePreviewService {
             OfficePreviewService::create_notification(self, &bearer(&ctx)?, req.to_owned_message())
                 .await?,
         )
+    }
+    async fn get_notification<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, GetNotificationRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<GetNotificationResponse> + Send + use<'a>> {
+        let token = bearer(&ctx)?;
+        let notification = self
+            .get_notification(&token, &req.to_owned_message().id)
+            .await?;
+        Response::ok(GetNotificationResponse {
+            notification: Some(notification).into(),
+            ..Default::default()
+        })
     }
     async fn list_notifications<'a>(
         &'a self,

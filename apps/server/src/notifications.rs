@@ -674,6 +674,14 @@ impl OfficePreviewService {
         };
         Ok(response)
     }
+    pub async fn get_notification(
+        &self,
+        token: &str,
+        id: &str,
+    ) -> Result<Notification, ConnectError> {
+        self.ask(|tx| Command::GetNotification(token.into(), id.into(), tx))
+            .await
+    }
     pub async fn list_notifications(
         &self,
         token: &str,

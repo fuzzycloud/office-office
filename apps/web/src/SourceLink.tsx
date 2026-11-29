@@ -19,6 +19,7 @@ export default function SourceLink({
 	onClick?: () => void;
 }) {
 	const direct = [
+		"notification",
 		"task",
 		"project",
 		"report",

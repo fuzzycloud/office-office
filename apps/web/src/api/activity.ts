@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import type { CallOptions, Client } from "@connectrpc/connect";
 import {
 	CreateNotificationRequestSchema,
+	GetNotificationRequestSchema,
 	ListActivityRequestSchema,
 	ListNotificationsRequestSchema,
 	type OfficeService,
@@ -15,10 +16,15 @@ export function createActivityApi(client: Client<typeof OfficeService>) {
 		input: NotificationDraft,
 		options?: CallOptions,
 	) {
-		return client.createNotification(
+		const response = await client.createNotification(
 			create(CreateNotificationRequestSchema, input),
 			options,
 		);
+		if (!response.notifications.length)
+			throw new Error(
+				"The notification response is missing its saved notifications.",
+			);
+		return response;
 	}
 
 	async function listNotifications(
@@ -46,10 +52,19 @@ export function createActivityApi(client: Client<typeof OfficeService>) {
 		},
 		options?: CallOptions,
 	) {
-		return client.updateNotification(
+		const response = await client.updateNotification(
 			create(UpdateNotificationRequestSchema, input),
 			options,
 		);
+		if (!response.notification)
+			throw new Error(
+				"The notification response is missing its saved notification.",
+			);
+		if (response.notification.id !== input.id)
+			throw new Error(
+				"The notification response returned a different notification.",
+			);
+		return { ...response, notification: response.notification };
 	}
 
 	async function listActivity(
@@ -74,7 +89,22 @@ export function createActivityApi(client: Client<typeof OfficeService>) {
 			options,
 		);
 	}
+	async function getNotification(id: string, options?: CallOptions) {
+		const response = await client.getNotification(
+			create(GetNotificationRequestSchema, { id }),
+			options,
+		);
+		if (!response.notification)
+			throw new Error("The notification response is missing its notification.");
+		if (response.notification.id !== id)
+			throw new Error(
+				"The notification response returned a different notification.",
+			);
+		return response.notification;
+	}
+
 	return {
+		getNotification,
 		createNotification,
 		listNotifications,
 		updateNotification,

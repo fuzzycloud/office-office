@@ -1,0 +1,159 @@
+.attention-workspace {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 20px;
+	align-items: start;
+	min-width: 0;
+}
+.attention-main {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	min-width: 0;
+}
+.attention-intro,
+.notification-context {
+	color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+	font-size: 14px;
+	line-height: 1.6;
+}
+.attention-toolbar {
+	display: flex;
+	align-items: end;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 16px;
+}
+.attention-toolbar .office-field {
+	width: min(260px, 70%);
+}
+.notification-list {
+	border: 1px solid var(--color-base-300);
+	border-radius: 8px;
+	overflow: hidden;
+}
+.notification-list li + li {
+	border-top: 1px solid var(--color-base-300);
+}
+.notification-row {
+	display: grid;
+	gap: 8px;
+	width: 100%;
+	padding: 16px;
+	text-align: left;
+	min-width: 0;
+}
+.notification-row:hover,
+.notification-list .is-selected {
+	background: var(--color-base-200);
+}
+.notification-row-title {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	overflow-wrap: anywhere;
+}
+.notification-unread {
+	width: 7px;
+	height: 7px;
+	flex-shrink: 0;
+	border-radius: 50%;
+	background: var(--color-primary);
+}
+.notification-row-meta {
+	font-size: 12px;
+	color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+	overflow-wrap: anywhere;
+}
+.notification-row-status {
+	display: flex;
+	gap: 12px;
+	font-size: 12px;
+}
+.attention-pagination {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-top: 16px;
+	font-size: 13px;
+}
+.attention-pagination > div {
+	display: flex;
+	gap: 8px;
+}
+.notification-detail {
+	padding: 20px;
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.notification-detail-header {
+	display: flex;
+	gap: 12px;
+	justify-content: space-between;
+	align-items: start;
+}
+.notification-detail-header h2 {
+	font-size: 20px;
+	line-height: 1.4;
+	font-weight: 600;
+}
+.notification-detail-header .btn {
+	flex-shrink: 0;
+}
+.notification-status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	font-size: 12px;
+}
+.notification-body {
+	white-space: pre-wrap;
+	line-height: 1.7;
+}
+.notification-metadata {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	font-size: 13px;
+}
+.notification-metadata dt {
+	font-size: 12px;
+	color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+.notification-metadata dd {
+	margin-top: 4px;
+}
+.notification-source {
+	line-height: 1.6;
+}
+.notification-response {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+}
+.notification-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+.notification-compose-dialog form {
+	margin: 0;
+	border: 0;
+}
+@media (min-width: 1100px) {
+	.attention-workspace.has-notification-detail {
+		grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+	}
+}
+@media (pointer: coarse) {
+	.notification-detail-header .btn-square {
+		min-width: var(--office-touch-target);
+		min-height: var(--office-touch-target);
+	}
+}

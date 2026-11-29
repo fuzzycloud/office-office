@@ -32,6 +32,7 @@ service OfficeService {
   rpc PollActivity(PollActivityRequest) returns (PollActivityResponse);
   rpc CreateNotification(CreateNotificationRequest) returns (CreateNotificationResponse);
   rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  rpc GetNotification(GetNotificationRequest) returns (GetNotificationResponse);
   rpc PollNotifications(PollNotificationsRequest) returns (PollNotificationsResponse);
   rpc UpdateNotification(UpdateNotificationRequest) returns (UpdateNotificationResponse);
   rpc ListReports(ListReportsRequest) returns (ListReportsResponse);
@@ -326,6 +327,8 @@ message CreateNotificationRequest {
 message CreateNotificationResponse { repeated Notification notifications = 1; }
 message ListNotificationsRequest { string scope = 1; string status = 2; uint32 page_size = 3; uint32 offset = 4; }
 message ListNotificationsResponse { repeated Notification notifications = 1; uint32 total_count = 2; uint32 next_offset = 3; }
+message GetNotificationRequest { string id = 1; }
+message GetNotificationResponse { Notification notification = 1; }
 // Decimal cursor. Poll returns immutable change snapshots and never marks read.
 message PollNotificationsRequest { string after_cursor = 1; uint32 page_size = 2; }
 message PollNotificationsResponse { repeated Notification notifications = 1; string next_cursor = 2; bool has_more = 3; }

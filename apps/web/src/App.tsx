@@ -35,10 +35,13 @@ import {
 	type Workspace,
 } from "./api";
 import Files, { ProfileUpload } from "./Files";
+import Home from "./home/Home";
 import MemberAvatar from "./MemberAvatar";
 import NotificationBell from "./NotificationBell";
 import Notifications from "./Notifications";
+import { attentionSearch } from "./notifications/search";
 import ProjectWorkspace from "./projects/ProjectWorkspace";
+import { projectSearch } from "./projects/search";
 import Reports from "./Reports";
 import { useSourceAnchor } from "./SourceLink";
 import { Button, Field } from "./ui/controls";
@@ -333,13 +336,27 @@ export default function App() {
 		void queryClient.cancelQueries();
 		queryClient.clear();
 	}
-	function edit(kind: NonNullable<typeof dialog> | "project", item?: object) {
+	function edit(
+		kind: NonNullable<typeof dialog> | "project" | "notification",
+		item?: object,
+	) {
+		if (kind === "notification") {
+			void routerNavigate({
+				to: "/notifications",
+				search: (previous) =>
+					page === "notifications"
+						? { ...attentionSearch(previous), compose: "notification" as const }
+						: { compose: "notification" as const },
+				resetScroll: false,
+			});
+			return;
+		}
 		if (kind === "project") {
 			void routerNavigate({
 				to: "/projects",
 				search: (previous) =>
 					page === "projects"
-						? { ...previous, create: "project" as const }
+						? { ...projectSearch(previous), create: "project" as const }
 						: { create: "project" as const, view: "list" as const },
 				resetScroll: false,
 			});
@@ -463,13 +480,6 @@ export default function App() {
 				</Link>
 			</main>
 		);
-	const counts = {
-		projects: data.projects.filter((x) => x.status === "active").length,
-		customers: data.customers.length,
-		queued: data.posts.filter(
-			(x) => x.status === "queued" || x.status === "needs_review",
-		).length,
-	};
 	const saveRecord = (kind: NonNullable<typeof dialog>, draft: RecordDraft) => {
 		if (kind === "member")
 			mutation.mutate({
@@ -532,6 +542,14 @@ export default function App() {
 				<ActionIcon name="plus" />
 				Add project
 			</Button>
+		) : page === "notifications" && me.role !== "viewer" ? (
+			<Button
+				className="btn-primary btn-sm"
+				onClick={() => edit("notification")}
+			>
+				<ActionIcon name="plus" />
+				Send notification
+			</Button>
 		) : page === "social" &&
 			canWrite("social") &&
 			data.connections.length > 0 ? (
@@ -547,7 +565,7 @@ export default function App() {
 		onSelect: () => navigate(section.id),
 	}));
 	const createCommands: Array<{
-		id: NonNullable<typeof dialog> | "project";
+		id: NonNullable<typeof dialog> | "project" | "notification";
 		section: Page;
 		label: string;
 		allowed: boolean;
@@ -569,6 +587,12 @@ export default function App() {
 			section: "projects",
 			label: "Add project",
 			allowed: canWrite("projects"),
+		},
+		{
+			id: "notification",
+			section: "notifications",
+			label: "Send notification",
+			allowed: me.role !== "viewer",
 		},
 		{
 			id: "post",
@@ -607,14 +631,7 @@ export default function App() {
 					<Notice className="mb-4">{mutation.error.message}</Notice>
 				)}
 
-				{page === "overview" && (
-					<Overview
-						data={data}
-						counts={counts}
-						navigate={navigate}
-						canView={canView}
-					/>
-				)}
+				{page === "overview" && <Home workspace={data} canView={canView} />}
 				{page === "team" && (
 					<Team
 						members={data.members}
@@ -1064,171 +1081,6 @@ function PageTitle({
 				<p className="mt-1 text-base text-base-content/65">{description}</p>
 			</div>
 			{action}
-		</div>
-	);
-}
-function Overview({
-	data,
-	counts,
-	navigate,
-	canView,
-}: {
-	data: Workspace;
-	counts: { projects: number; customers: number; queued: number };
-	navigate: (page: Page) => void;
-	canView: (page: Page) => boolean;
-}) {
-	const activity = data.activity.slice(0, 5);
-	const allCards: Array<[string, number, Page, string]> = [
-		["Active projects", counts.projects, "projects", "primary"],
-		["Customers", counts.customers, "customers", "secondary"],
-		["In social queue", counts.queued, "social", "accent"],
-	];
-	const cards = allCards.filter((item) => canView(item[2]));
-	return (
-		<div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.8fr)]">
-			<div className="space-y-6">
-				<section>
-					<PageTitle
-						eyebrow="A quick pulse"
-						heading="What’s moving"
-						description="A current view of the work the team has in front of it."
-					/>
-					<div className="grid gap-3 sm:grid-cols-3">
-						{cards.map(([label, value, page, color]) => (
-							<button
-								key={label}
-								onClick={() => navigate(page)}
-								className={`card border border-base-300 bg-base-100 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow ${color}`}
-							>
-								<div className="card-body gap-2 p-5">
-									<span className="text-sm text-base-content/65">{label}</span>
-									<b className="text-3xl">{value}</b>
-									<span className="text-sm text-base-content/55">
-										View {label.toLowerCase()} →
-									</span>
-								</div>
-							</button>
-						))}
-					</div>
-				</section>
-				{canView("projects") && (
-					<section className="card border border-base-300 bg-base-100 shadow-sm">
-						<div className="card-body">
-							<PageTitle
-								eyebrow="Project desk"
-								heading="Projects in motion"
-								description="The active work your team is carrying."
-								action={
-									<button
-										className="btn btn-ghost btn-sm"
-										onClick={() => navigate("projects")}
-									>
-										All projects →
-									</button>
-								}
-							/>
-							{data.projects
-								.filter((x) => x.status === "active")
-								.slice(0, 4)
-								.map((p) => (
-									<div
-										key={p.id}
-										className="flex items-center gap-3 border-t border-base-200 py-3"
-									>
-										<div className="grid size-10 place-items-center rounded-xl bg-primary/10 font-semibold text-primary">
-											{initials(p.name)}
-										</div>
-										<div className="min-w-0 flex-1">
-											<b className="block truncate">{p.name}</b>
-											<span className="text-sm text-base-content/60">
-												{data.customers.find((c) => c.id === p.customerId)
-													?.company || "Internal project"}
-											</span>
-										</div>
-										<span className="badge badge-success badge-outline">
-											Active
-										</span>
-									</div>
-								))}
-							{!data.projects.some((x) => x.status === "active") && (
-								<Empty
-									title="No active projects yet"
-									body="When a project starts, it will show up here."
-									action="View projects"
-									onClick={() => navigate("projects")}
-								/>
-							)}
-						</div>
-					</section>
-				)}
-			</div>
-			<div className="space-y-6">
-				<section className="card border border-base-300 bg-base-100 shadow-sm">
-					<div className="card-body">
-						<PageTitle
-							eyebrow="Recent activity"
-							heading="Around the office"
-							description="The latest recorded workspace updates."
-						/>
-						{activity.length ? (
-							<ul className="timeline timeline-vertical timeline-compact">
-								{activity.map((item) => (
-									<li key={item.id}>
-										<div className="timeline-middle">
-											<span className="grid size-7 place-items-center rounded-full bg-base-200 text-sm">
-												•
-											</span>
-										</div>
-										<div className="timeline-end mb-4 ml-3 w-full">
-											<div className="text-sm">{item.summary}</div>
-											<div className="mt-1 text-sm text-base-content/55">
-												{item.actorName} · {dateText(item.occurredAt)}
-											</div>
-										</div>
-										<hr />
-									</li>
-								))}
-							</ul>
-						) : (
-							<Empty
-								title="A little quiet here"
-								body="Updates will appear as your team records work."
-							/>
-						)}
-					</div>
-				</section>
-				<section className="card border border-base-300 bg-base-100 shadow-sm">
-					<div className="card-body">
-						<p className="text-sm font-semibold uppercase tracking-wider text-base-content/50">
-							Quick links
-						</p>
-						<div className="menu mt-2 rounded-box bg-base-200 p-2">
-							{canView("customers") && (
-								<li>
-									<button onClick={() => navigate("customers")}>
-										Add a customer <span className="ml-auto">→</span>
-									</button>
-								</li>
-							)}
-							{canView("projects") && (
-								<li>
-									<button onClick={() => navigate("projects")}>
-										Start a project <span className="ml-auto">→</span>
-									</button>
-								</li>
-							)}
-							{canView("social") && (
-								<li>
-									<button onClick={() => navigate("social")}>
-										Review social queue <span className="ml-auto">→</span>
-									</button>
-								</li>
-							)}
-						</div>
-					</div>
-				</section>
-			</div>
 		</div>
 	);
 }

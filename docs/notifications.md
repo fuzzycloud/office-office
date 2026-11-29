@@ -49,6 +49,7 @@ uses POST `/rpc/office.v1.OfficeService/<Method>` with JSON,
 | --- | --- |
 | `CreateNotification` | Required retry-safe `requestId`, title, kind, recipient IDs and optional source reference. Returns one record per recipient. |
 | `ListNotifications` | Current records by `scope` (`inbox`, `sent`, Admin-only `all`), optional status, `pageSize`, `offset`. Returns `totalCount` and `nextOffset`; zero means the last page. |
+| `GetNotification` | Current exact record by `id`, visible to its sender, recipient or current Admin. Missing and inaccessible records return the same not-found response. Creates no read marker, event or cursor change. |
 | `PollNotifications` | Immutable changes addressed to the authenticated member after a saved cursor. Read-only. |
 | `UpdateNotification` | `id`, `expectedRevision`, action, optional `claimId`, note and exact `resultKind`/`resultId`/`resultRevision`. Returns the updated record. |
 
@@ -67,6 +68,20 @@ Notifications board keeps inbox, sent, Admin-only all, and paginated Office acti
 report revision. Result links identify the actual reply/report/review, rather than
 assuming a claimed request has completed. Project-specific grants are not
 implemented; current source validation uses module roles and record existence.
+
+Home links to actual requests needing your response, assigned tasks, active
+projects and recent authorized activity. Reading a request keeps it in attention
+until it is handled. Bell **Respond** and Home attention links open that exact
+notification, including records outside the current inbox page. The detail pane
+uses the same focused read on desktop and mobile; opening it does not mark read.
+An unavailable selection offers recovery without opening a different record.
+
+Response forms retain the revision first viewed. A changed request requires
+**Reload latest notification** before another action; unsent notes stay visible
+for review or copying. A safe retry of **Mark read** may recover current metadata,
+but a changed claim or response still requires explicit review. Pending writes
+guard detail closing and inbox view changes. Acknowledgement handles only the
+notification; it does not complete a task, approve a report or start an agent.
 
 ### Business activity
 

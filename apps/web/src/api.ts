@@ -52,6 +52,7 @@ export const {
 	decideReportReview,
 	createNotification,
 	listNotifications,
+	getNotification,
 	updateNotification,
 	listActivity,
 	resolveSource,

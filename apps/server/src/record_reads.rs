@@ -47,4 +47,23 @@ impl WorkspaceActor {
             .cloned()
             .ok_or_else(|| ConnectError::not_found("board not found"))
     }
+    /// Notification metadata follows inbox/sent/Admin-all visibility, independent
+    /// of whether its source is still available. Opening it never marks it read.
+    pub(super) fn get_notification_as(
+        &self,
+        actor: &Principal,
+        id: &str,
+    ) -> Result<Notification, ConnectError> {
+        self.state
+            .notifications
+            .iter()
+            .find(|notification| {
+                notification.id == id
+                    && (notification.sender_id == actor.id
+                        || notification.recipient_id == actor.id
+                        || actor.role == "admin")
+            })
+            .cloned()
+            .ok_or_else(|| ConnectError::not_found("notification not found"))
+    }
 }

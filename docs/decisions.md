@@ -117,3 +117,12 @@ claim about the ecosystem.
 **Placement**: `apps/web/src/workspace/` owns typed section descriptors, presentational shell, command search and scoped styles. Root route recognition shares the section catalog; Settings links to the existing Roles URL.
 **Constraints applied**: Keep every route, all role read capabilities, native links, validated source selectors and exact report revisions. Dialog overlays retain mounted module state and guard typing/IME shortcuts. Commands expose only existing authorized create callbacks; no record-global search or contextual task/report creation is invented.
 **Deferred**: Full module filter URL serialization and screen layouts remain #16–#21. The shell preserves existing source/history and within-module context without adding a second private data cache or storing drafts in a registry. Cross-screen acceptance remains #27.
+
+
+## Attention workflow ownership — 2026-11-29
+
+**Decision**: Keep real attention, unread state and authorized activity separate, with exact notification links and revision-frozen response/conversation actions.
+**Context**: Inbox paging and generic links lost request context; refreshing a discussion could silently change the source version used by a conversion or deletion.
+**Placement**: `home/`, `notifications/` and the shared responsive `ui/ContextPanel`; focused `GetNotification` through the existing actor policy.
+**Constraints applied**: Sender/recipient/current-Admin visibility, side-effect-free reads, exact report review revisions, draft retention, actual saved receipts and immutable conversion retries. Humans and AI keep the same RPC policy; handling requests does not execute work.
+**Deferred**: Other module workflows, GitHub synchronization and final cross-screen acceptance remain separate milestone issues. No notification cursor, review authority or runtime boundary changes.
