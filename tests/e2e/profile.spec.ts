@@ -148,7 +148,7 @@ test("Viewer edits their profile in Settings and sees the image in Team", async 
 		token,
 	);
 	await page.goto("/");
-	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("link", { name: "Settings", exact: true }).click();
 	await expect(page.getByText("Your profile", { exact: true })).toBeVisible();
 	await page
 		.getByLabel("Bio", { exact: true })
@@ -171,7 +171,7 @@ test("Viewer edits their profile in Settings and sees the image in Team", async 
 		role: "viewer",
 		status: "active",
 	});
-	await page.getByRole("button", { name: "Team", exact: true }).click();
+	await page.getByRole("link", { name: "Team", exact: true }).click();
 	const row = page.getByRole("row").filter({ hasText: "Profile Viewer" });
 	await expect(row.getByText("A short viewer biography.")).toBeVisible();
 	await expect(
@@ -179,7 +179,7 @@ test("Viewer edits their profile in Settings and sees the image in Team", async 
 	).toHaveJSProperty("naturalWidth", 1);
 	await expect(page.getByRole("button", { name: /Add member/ })).toHaveCount(0);
 
-	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("link", { name: "Settings", exact: true }).click();
 	const profile = page
 		.locator("section.card")
 		.filter({ hasText: "Your profile" });

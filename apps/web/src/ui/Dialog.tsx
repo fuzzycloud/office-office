@@ -6,11 +6,13 @@ export function Dialog({
 	busy = false,
 	onClose,
 	children,
+	className = "",
 }: {
 	labelledBy: string;
 	busy?: boolean;
 	onClose: () => void;
 	children: ReactNode;
+	className?: string;
 }) {
 	const ref = useRef<HTMLDialogElement>(null);
 	useEffect(() => {
@@ -25,7 +27,7 @@ export function Dialog({
 	return (
 		<dialog
 			ref={ref}
-			className="modal office-dialog"
+			className={`modal office-dialog ${className}`}
 			aria-labelledby={labelledBy}
 			aria-busy={busy || undefined}
 			onKeyDown={(event) => {

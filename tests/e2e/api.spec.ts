@@ -88,7 +88,7 @@ test("SQLite restart retains records, discussion, reports and a browser session"
 		token,
 	);
 	await page.goto("/");
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page
 		.getByRole("button", { name: `Open task: ${task.title}`, exact: true })
 		.click();
@@ -112,7 +112,7 @@ test("SQLite restart retains records, discussion, reports and a browser session"
 	).json();
 	expect(restoredReport.report).toEqual(report);
 	await page.reload();
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page
 		.getByRole("button", { name: `Open task: ${task.title}`, exact: true })
 		.click();
@@ -204,7 +204,7 @@ test("AI member creation issues a key for direct MCP and token access with stabl
 		token,
 	);
 	await page.goto("/");
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page
 		.getByRole("button", { name: `Open task: ${task.title}`, exact: true })
 		.click();

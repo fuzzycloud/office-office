@@ -83,7 +83,7 @@ test("one failed workspace request offers a working retry without losing the ses
 		}),
 	).toBeVisible();
 	await expect(
-		page.getByText("Sample starter data loaded.", { exact: true }),
+		page.getByText("Sample workspace", { exact: true }),
 	).toBeVisible();
 	await expect(
 		page.getByRole("button", { name: "Try again", exact: true }),
@@ -107,7 +107,7 @@ test("a failed comment request preserves the draft and retry commits exactly onc
 		token,
 	);
 	await page.goto("/");
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page.getByRole("button", { name: /Sample launch/ }).click();
 	await page
 		.getByRole("button", { name: `Open task: ${task.title}`, exact: true })
@@ -163,7 +163,7 @@ test("a failed comment request preserves the draft and retry commits exactly onc
 	).toHaveLength(1);
 	expect(saved.activity).toHaveLength(before.activity.length + 1);
 	await page.reload();
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page.getByRole("button", { name: /Sample launch/ }).click();
 	await page
 		.getByRole("button", { name: `Open task: ${task.title}`, exact: true })

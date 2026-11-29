@@ -180,9 +180,14 @@ test("Gallery filters image types by search, category and project and loads thum
 	).toHaveCount(0);
 	await page.screenshot({ path: "test-results/gallery-desktop.png" });
 	await page.setViewportSize({ width: 390, height: 844 });
-	await expect(page.locator("#office-drawer")).not.toBeChecked();
 	await expect(
-		page.getByRole("button", { name: "Overview", exact: true }),
+		page.getByRole("dialog", {
+			name: "Workspace navigation",
+			exact: true,
+		}),
+	).toHaveCount(0);
+	await expect(
+		page.getByRole("link", { name: "Home", exact: true }),
 	).not.toBeInViewport();
 	await page
 		.getByRole("region", { name: "Image gallery" })
@@ -396,7 +401,7 @@ test("Viewer can browse gallery pictures and reuse their own saved picture witho
 	await page.getByRole("button", { name: "Save profile", exact: true }).click();
 	await expect(page.getByText("Profile saved.", { exact: true })).toBeVisible();
 	expect(uploadRequests).toBe(0);
-	await page.getByRole("button", { name: "Files", exact: true }).click();
+	await page.getByRole("link", { name: "Files", exact: true }).click();
 	await page.getByRole("tab", { name: "Gallery", exact: true }).click();
 	await expect(
 		page.getByText("Readable project image.png", { exact: true }),

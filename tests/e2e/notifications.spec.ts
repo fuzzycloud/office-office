@@ -179,9 +179,7 @@ test("the Notifications board sends to an AI member and lets them read and ackno
 			sessionStorage.setItem("office-office-session", value);
 	}, adminToken);
 	await page.goto("/");
-	await page
-		.getByRole("button", { name: "Notifications", exact: true })
-		.click();
+	await page.getByRole("link", { name: "Notifications", exact: true }).click();
 	await expect(page).toHaveURL(`${office.url}/notifications`);
 	await page
 		.getByRole("button", { name: "Send notification", exact: true })
@@ -214,9 +212,7 @@ test("the Notifications board sends to an AI member and lets them read and ackno
 			sessionStorage.setItem("office-office-session", value);
 	}, agentToken);
 	await page.reload();
-	await page
-		.getByRole("button", { name: "Notifications", exact: true })
-		.click();
+	await page.getByRole("link", { name: "Notifications", exact: true }).click();
 	await page.getByRole("button", { name: "My inbox", exact: true }).click();
 	const card = page
 		.locator("article")
@@ -228,7 +224,7 @@ test("the Notifications board sends to an AI member and lets them read and ackno
 	});
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect(
-		page.getByRole("button", { name: "Overview", exact: true }),
+		page.getByRole("link", { name: "Home", exact: true }),
 	).not.toBeInViewport();
 	await card.scrollIntoViewIfNeeded();
 	await expect
@@ -301,7 +297,7 @@ test("Request response from task details creates a task-linked inbox item", asyn
 			sessionStorage.setItem("office-office-session", value);
 	}, adminToken);
 	await page.goto("/");
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page.getByRole("button", { name: /Sample launch/ }).click();
 	await page
 		.getByRole("button", {

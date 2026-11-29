@@ -136,7 +136,7 @@ test("UI bootstrap establishes a cookie without returning or storing a JWT", asy
 	expect(result.expiresAt).toBeGreaterThan(
 		Date.now() / 1000 + 6 * 24 * 60 * 60,
 	);
-	await expect(page.getByRole("button", { name: /^Projects/ })).toBeVisible();
+	await expect(page.getByRole("link", { name: /^Projects/ })).toBeVisible();
 	expect(
 		await page.evaluate(() => sessionStorage.getItem("office-office-session")),
 	).toMatch(/^cookie:/);
@@ -243,7 +243,7 @@ test("cookie sessions upload and download files without a bearer header", async 
 		expect(headers.cookie).toContain("office_session=");
 		await route.fulfill({ contentType: "text/plain", body: content });
 	});
-	await page.getByRole("button", { name: "Files", exact: true }).click();
+	await page.getByRole("link", { name: "Files", exact: true }).click();
 	await page.getByLabel("Upload a file", { exact: true }).setInputFiles({
 		name: "cookie.txt",
 		mimeType: "text/plain",
@@ -277,7 +277,7 @@ test("a cookie identity change in another tab clears the admin workspace", async
 	);
 	expect(created.ok()).toBeTruthy();
 	await signIn(page);
-	await page.getByRole("button", { name: "Team", exact: true }).click();
+	await page.getByRole("link", { name: "Team", exact: true }).click();
 	await expect(page.getByRole("button", { name: /Add member/ })).toBeVisible();
 	const adminMarker = await page.evaluate(() =>
 		sessionStorage.getItem("office-office-session"),
@@ -303,13 +303,13 @@ test("a cookie identity change in another tab clears the admin workspace", async
 			.fill("cross-tab-viewer-password-123");
 		await other.getByRole("button", { name: "Sign in", exact: true }).click();
 		await expect(
-			page.getByRole("button", { name: "Team", exact: true }),
+			page.getByRole("link", { name: "Team", exact: true }),
 		).toBeVisible();
-		await page.getByRole("button", { name: "Team", exact: true }).click();
+		await page.getByRole("link", { name: "Team", exact: true }).click();
 		await expect(page.getByRole("button", { name: /Add member/ })).toHaveCount(
 			0,
 		);
-		await page.getByRole("button", { name: "Settings", exact: true }).click();
+		await page.getByRole("link", { name: "Settings", exact: true }).click();
 		await expect(
 			page.getByRole("heading", { name: "Cross-tab Viewer", exact: true }),
 		).toBeVisible();
@@ -387,7 +387,7 @@ test("a delayed cookie login response reconciles identity in both tabs", async (
 			.getByLabel("Password", { exact: true })
 			.fill("race-viewer-password-123");
 		await other.getByRole("button", { name: "Sign in", exact: true }).click();
-		await other.getByRole("button", { name: "Settings", exact: true }).click();
+		await other.getByRole("link", { name: "Settings", exact: true }).click();
 		await expect(
 			other.getByRole("heading", { name: "Race Viewer", exact: true }),
 		).toBeVisible();
@@ -405,9 +405,9 @@ test("a delayed cookie login response reconciles identity in both tabs", async (
 		expect(actual.role).toBe("admin");
 		for (const tab of [page, other]) {
 			await expect(
-				tab.getByRole("button", { name: "Settings", exact: true }),
+				tab.getByRole("link", { name: "Settings", exact: true }),
 			).toBeVisible();
-			await tab.getByRole("button", { name: "Settings", exact: true }).click();
+			await tab.getByRole("link", { name: "Settings", exact: true }).click();
 			await expect(
 				tab.getByRole("heading", { name: actual.name, exact: true }),
 			).toBeVisible();
@@ -417,7 +417,7 @@ test("a delayed cookie login response reconciles identity in both tabs", async (
 			const workspace = await browserRpc(tab, office.url, "GetWorkspace");
 			expect(workspace.ok()).toBeTruthy();
 			expect((await workspace.json()).currentUser.id).toBe(actual.id);
-			await tab.getByRole("button", { name: "Team", exact: true }).click();
+			await tab.getByRole("link", { name: "Team", exact: true }).click();
 			await expect(
 				tab.getByRole("button", { name: /Add member/ }),
 			).toBeVisible();
@@ -455,7 +455,7 @@ test("an expired cookie clears an admin editor before a different member signs i
 	);
 	expect(created.ok()).toBeTruthy();
 	await signIn(page);
-	await page.getByRole("button", { name: "Team", exact: true }).click();
+	await page.getByRole("link", { name: "Team", exact: true }).click();
 	await page.getByRole("button", { name: /Add member/ }).click();
 	const editor = page.getByRole("dialog");
 	await editor.getByLabel("Name", { exact: true }).fill("Expired Admin Draft");
@@ -486,13 +486,13 @@ test("an expired cookie clears an admin editor before a different member signs i
 		.fill("expiry-viewer-password-123");
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(
-		page.getByRole("button", { name: "Team", exact: true }),
+		page.getByRole("link", { name: "Team", exact: true }),
 	).toBeVisible();
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 	await expect(
 		page.getByText("Expired Admin Draft", { exact: true }),
 	).toHaveCount(0);
-	await page.getByRole("button", { name: "Team", exact: true }).click();
+	await page.getByRole("link", { name: "Team", exact: true }).click();
 	await expect(page.getByRole("button", { name: /Add member/ })).toHaveCount(0);
 	const workspace = await browserRpc(page, office.url, "GetWorkspace");
 	expect(workspace.ok()).toBeTruthy();

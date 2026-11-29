@@ -106,7 +106,7 @@ test("rotated keys are revealed only to the session that requested them", async 
 				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
 			),
 	);
-	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("link", { name: "Settings", exact: true }).click();
 	await expect(page.getByText("Your profile", { exact: true })).toBeVisible();
 	await expect(reveal).toHaveCount(0);
 	await expect(page.getByText(delayedSecret, { exact: true })).toHaveCount(0);
@@ -194,7 +194,7 @@ test("an old unauthorized response cannot sign out a newer session", async ({
 				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
 			),
 	);
-	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("link", { name: "Settings", exact: true }).click();
 	await expect(page.getByText("Your profile", { exact: true })).toBeVisible();
 	const workspace = await browserRpc(page, office.url, "GetWorkspace");
 	expect(workspace.ok()).toBeTruthy();

@@ -3,12 +3,17 @@ import { expect, test } from "./fixtures";
 
 async function navigateMobile(page: Page, name: RegExp | string) {
 	await page
-		.locator('label[for="office-drawer"][aria-label="Open navigation"]')
+		.getByRole("button", { name: "Open navigation", exact: true })
 		.click();
-	await page
-		.getByRole("button", { name, exact: typeof name === "string" })
+	const sheet = page.getByRole("dialog", {
+		name: "Workspace navigation",
+		exact: true,
+	});
+	await sheet
+		.getByRole("navigation", { name: "Workspace", exact: true })
+		.getByRole("link", { name, exact: typeof name === "string" })
 		.click();
-	await expect(page.locator("#office-drawer")).not.toBeChecked();
+	await expect(sheet).toHaveCount(0);
 }
 
 async function expectNoPageOverflow(page: Page) {

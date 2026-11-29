@@ -275,9 +275,22 @@ test("Approved office screens retain layout and SVG icons", async ({
 		page.getByRole("button", { name: `Open task: ${task.title}`, exact: true }),
 	).toBeVisible();
 	const mobile = testInfo.project.name.endsWith("mobile");
-	if (mobile) await page.locator('label[for="office-drawer"]').first().click();
+	if (mobile) {
+		await page
+			.getByRole("button", { name: "Open navigation", exact: true })
+			.click();
+	}
+	const shell = mobile
+		? page.getByRole("dialog", {
+				name: "Workspace navigation",
+				exact: true,
+			})
+		: page.getByRole("complementary", {
+				name: "Workspace sidebar",
+				exact: true,
+			});
 	for (const name of [
-		"Overview",
+		"Home",
 		"Team",
 		"Customers",
 		"Files",
@@ -285,11 +298,28 @@ test("Approved office screens retain layout and SVG icons", async ({
 		"Settings",
 	]) {
 		await expect(
-			page.getByRole("button", { name, exact: true }).locator("svg.lucide"),
+			shell.getByRole("link", { name, exact: true }).locator("svg.lucide"),
 		).toHaveCount(1);
 	}
-	if (mobile) await page.getByRole("button", { name: /^Projects/ }).click();
+	if (mobile) {
+		await shell.getByRole("link", { name: "Projects", exact: true }).click();
+	}
 	await ready(page);
+	await expect(page).toHaveScreenshot("workspace-shell.png");
+	await page
+		.getByRole("button", { name: "Open commands", exact: true })
+		.click();
+	await ready(page);
+	await expect(page).toHaveScreenshot("command-menu.png");
+	await page.keyboard.press("Escape");
+	if (mobile) {
+		await page
+			.getByRole("button", { name: "Open navigation", exact: true })
+			.click();
+		await ready(page);
+		await expect(page).toHaveScreenshot("navigation-sheet.png");
+		await page.keyboard.press("Escape");
+	}
 	await expect(
 		page.getByRole("region", { name: "Sample launch workspace", exact: true }),
 	).toHaveScreenshot("board.png", {

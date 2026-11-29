@@ -36,7 +36,7 @@ test("section URLs survive reload and back/forward while revisits load external 
 		token,
 	);
 	await page.goto("/");
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await expect(page).toHaveURL(`${office.url}/projects`);
 
 	const first = await office.rpc(
@@ -51,13 +51,13 @@ test("section URLs survive reload and back/forward while revisits load external 
 		writerToken,
 	);
 	expect(first.ok()).toBeTruthy();
-	await page.getByRole("button", { name: "Customers", exact: true }).click();
+	await page.getByRole("link", { name: "Customers", exact: true }).click();
 	await expect(page).toHaveURL(`${office.url}/customers`);
 	await expect(
 		page.getByText("Agent Customer One", { exact: true }),
 	).toBeVisible();
 
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await expect(page).toHaveURL(`${office.url}/projects`);
 	const second = await office.rpc(
 		"SaveCustomer",
@@ -147,12 +147,12 @@ test("Reports refreshes its separate list after an AI member writes while away",
 		adminToken,
 	);
 	await page.goto("/");
-	await page.getByRole("button", { name: "Reports", exact: true }).click();
+	await page.getByRole("link", { name: "Reports", exact: true }).click();
 	await expect(page).toHaveURL(`${office.url}/reports`);
 	await expect(
 		page.getByRole("button", { name: /External agent route report/ }),
 	).toHaveCount(0);
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await expect(page).toHaveURL(`${office.url}/projects`);
 	const saved = await office.rpc(
 		"SaveReport",
