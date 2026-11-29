@@ -10,6 +10,7 @@ import {
 	type Workspace,
 } from "./api";
 import { FileImage, ImageGallery, isGalleryImage } from "./FileImages";
+import { TabPanel, Tabs } from "./ui/Tabs";
 
 const errorMessage = (error: unknown) =>
 	error instanceof Error
@@ -38,7 +39,7 @@ export default function Files({ workspace }: { workspace: Workspace }) {
 	const modules = ["projects", "reports"].filter((module) =>
 		workspace.permissions.includes(`${module}:read`),
 	);
-	const [tab, setTab] = useState("files");
+	const [tab, setTab] = useState<"files" | "gallery">("files");
 	const [module, setModule] = useState(modules[0] || "projects");
 	const [recordId, setRecordId] = useState("");
 	const [file, setFile] = useState<File | null>(null);
@@ -137,71 +138,27 @@ export default function Files({ workspace }: { workspace: Workspace }) {
 					AI use the same role permissions to upload and read them.
 				</p>
 			</header>
-			<div
-				role="tablist"
-				aria-label="File views"
-				className="tabs tabs-border w-fit"
-				onKeyDown={(event) => {
-					if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
-						return;
-					event.preventDefault();
-					const next =
-						event.key === "Home"
-							? "files"
-							: event.key === "End"
-								? "gallery"
-								: tab === "files"
-									? "gallery"
-									: "files";
-					setTab(next);
-					event.currentTarget
-						.querySelector<HTMLButtonElement>(`[data-view="${next}"]`)
-						?.focus();
-				}}
-			>
-				<button
-					type="button"
-					role="tab"
-					id={`${fieldId}-files-tab`}
-					data-view="files"
-					tabIndex={tab === "files" ? 0 : -1}
-					aria-controls={`${fieldId}-panel`}
-					aria-selected={tab === "files"}
-					className={`tab ${tab === "files" ? "tab-active" : ""}`}
-					onClick={() => setTab("files")}
-				>
-					Files
-				</button>
-				<button
-					type="button"
-					role="tab"
-					id={`${fieldId}-gallery-tab`}
-					data-view="gallery"
-					tabIndex={tab === "gallery" ? 0 : -1}
-					aria-controls={`${fieldId}-panel`}
-					aria-selected={tab === "gallery"}
-					className={`tab ${tab === "gallery" ? "tab-active" : ""}`}
-					onClick={() => setTab("gallery")}
-				>
-					Gallery
-				</button>
-			</div>
+			<Tabs
+				id={fieldId}
+				label="File views"
+				value={tab}
+				onValueChange={setTab}
+				items={[
+					{ value: "files", label: "Files" },
+					{ value: "gallery", label: "Gallery" },
+				]}
+			/>
 			{tab === "gallery" ? (
-				<div
-					id={`${fieldId}-panel`}
-					role="tabpanel"
-					aria-labelledby={`${fieldId}-gallery-tab`}
-				>
+				<TabPanel id={fieldId} value="gallery">
 					<ImageGallery
 						workspace={workspace}
 						onUpload={() => setTab("files")}
 					/>
-				</div>
+				</TabPanel>
 			) : (
-				<section
-					id={`${fieldId}-panel`}
-					role="tabpanel"
-					aria-labelledby={`${fieldId}-files-tab`}
+				<TabPanel
+					id={fieldId}
+					value="files"
 					className="card border border-base-300 bg-base-100 shadow-sm"
 				>
 					<div className="card-body gap-5">
@@ -417,7 +374,7 @@ export default function Files({ workspace }: { workspace: Workspace }) {
 							)
 						)}
 					</div>
-				</section>
+				</TabPanel>
 			)}
 		</div>
 	);

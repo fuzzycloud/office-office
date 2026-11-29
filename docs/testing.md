@@ -47,6 +47,18 @@ The runner retains failure traces and screenshots and writes an HTML report. Git
 
 The machine running the suite must allow local TCP sockets and Chromium processes. A restricted coding sandbox can typecheck and build the app while still rejecting server startup or browser launch. Such a failure is an execution failure, not a skipped test or a passing browser run.
 
+## Shared interface regressions
+
+`tests/e2e/ui-foundations.spec.ts` exercises actual record editors against the
+isolated server: focus containment/return, Escape without saving, field-specific
+validation with retained input, account-menu arrows and Escape, roving social
+tabs and a held real save response that blocks closing/repeated submission.
+It also checks validation and portal surfaces across all 35 theme choices and
+44px targets with a coarse-pointer mobile browser. Theme colour relationships
+are regression checks, not a comprehensive contrast or assistive-technology audit.
+Existing conflict, receipt-retry, session-boundary and Files keyboard tests remain
+part of the full suite.
+
 ## Engine and storage tests
 
 ```sh
@@ -248,8 +260,8 @@ the composer with FYI/response chips, member editing, research/review, gallery
 and the notification panel, each in
 light/dark themes at desktop (1440×1000) and mobile (390×844) widths.
 `playwright.visual.config.ts` pins Chromium through the Playwright package,
-locale, timezone, scale and reduced motion. The suite uses locked test-only
-Noto Sans body and report-heading font assets and normalized presentation timestamps to stabilize
+locale, timezone, scale and reduced motion. The suite uses locked
+Noto Sans body and report-heading font assets (also bundled by the application) and normalized presentation timestamps to stabilize
 reference typography and the current time. Office records are seeded
 through real authenticated RPC commands into isolated SQLite offices. Gallery
 metadata/bytes are explicit test fixtures; no S3 coverage is implied.

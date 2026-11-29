@@ -19,6 +19,31 @@ The workspace experience overhaul retains React. The [framework-readiness decisi
 
 The planned [workspace experience specification](ux/workspace.md) inventories every current screen and defines the layout, interaction and workflow acceptance contract for the overhaul. Its static diagrams are design references; current behavior remains documented here until the corresponding implementation issues land.
 
+## Shared interface foundations
+
+`apps/web/src/ui/` owns mounted native `Dialog`, Floating UI `Menu`, roving
+`Tabs`/`TabPanel`, `Button`, labelled `Field` and shared feedback components.
+Record editors use these primitives; Files and Social share tabs. Existing
+`ActionIcon` and `MemberAvatar` remain the icon/avatar boundary. DaisyUI semantic
+classes remain the base for inputs, tables/lists, badges and the navigation
+drawer; page-specific workflow migrations are tracked separately.
+
+Dialogs keep focus inside, restore the opener and block cancellation while a
+write or staged picture operation is pending. Buttons retain their label while
+pending, and submit handlers also guard repeated submission. Field validation
+identifies and focuses the failing input without replacing the draft. RPC errors
+remain visible; revision-aware features retain their existing conflict/reload
+policies rather than retrying stale writes. Success announcements follow actual
+receipts; they never claim external publication. One-time keys remain explicit
+modal receipts rather than transient toasts.
+
+Shared geometry and locally bundled Noto Sans weights live in `styles.css`.
+Colours resolve from the active DaisyUI theme, including portal content through
+the document theme. Coarse pointers receive a 44px minimum control height and
+reduced-motion preferences disable decorative transitions. All 35 theme options
+remain available. The planned workspace spec still governs the remaining screen
+rework; these foundations do not claim that its layout migration is complete.
+
 ## Durable default
 
 Unless `OFFICE_DEMO_MODE=true`, the server opens `data/office-office.sqlite3` (overridable with `OFFICE_DATABASE_PATH`) through the public async `OfficePreviewService::open(path)` API. The first durable workspace has no sample records. Bootstrap collects workspace name and admin name, email and password. Password hashes use Argon2; AI keys are returned once and stored as digests. The JWT signing key and setup state are kept in private SQLite tables, so authentication survives process restarts with the database.

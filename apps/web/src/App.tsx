@@ -48,6 +48,11 @@ import ProjectDiscussion from "./ProjectDiscussion";
 import Reports from "./Reports";
 import { useSourceAnchor } from "./SourceLink";
 import TaskDetails from "./TaskDetails";
+import { Button, Field } from "./ui/controls";
+import { Dialog } from "./ui/Dialog";
+import { Empty, Loading, Notice, Toast } from "./ui/feedback";
+import { Menu } from "./ui/Menu";
+import { TabPanel, Tabs } from "./ui/Tabs";
 
 type Page =
 	| "overview"
@@ -425,10 +430,7 @@ export default function App() {
 	if (setup.isPending || checkingSession)
 		return (
 			<div className="min-h-screen grid place-items-center">
-				<span
-					className="loading loading-spinner loading-lg"
-					aria-label="Checking workspace"
-				/>
+				<Loading label="Checking workspace" />
 			</div>
 		);
 	if (recoveryError)
@@ -485,8 +487,7 @@ export default function App() {
 	if (workspace.isPending)
 		return (
 			<div className="min-h-screen grid place-items-center gap-3">
-				<span className="loading loading-spinner loading-lg" />
-				<span>Opening your office…</span>
+				<Loading label="Opening your office…" />
 			</div>
 		);
 	if (workspace.isError)
@@ -616,29 +617,26 @@ export default function App() {
 								{data.demoMode ? "Sample data" : "Office data"} ·{" "}
 								{data.persistentStorage ? "SQLite saved" : "In-memory"}
 							</div>
-							<div className="dropdown dropdown-end">
-								<button
-									className="btn btn-ghost btn-circle"
-									aria-label="Account menu"
-								>
+							<Menu
+								label="Account menu"
+								triggerClassName="btn btn-ghost btn-circle"
+								trigger={
 									<MemberAvatar
 										name={me.name}
 										avatarUrl={me.avatarUrl}
 										avatarFileId={me.avatarFileId}
 										className="size-9"
 									/>
-								</button>
-								<ul className="menu dropdown-content z-30 mt-3 w-48 rounded-box bg-base-100 p-2 shadow">
-									<li>
-										<button onClick={() => navigate("settings")}>
-											Settings
-										</button>
-									</li>
-									<li>
-										<button onClick={signOut}>Sign out</button>
-									</li>
-								</ul>
-							</div>
+								}
+								items={[
+									{
+										id: "settings",
+										label: "Settings",
+										onSelect: () => navigate("settings"),
+									},
+									{ id: "sign-out", label: "Sign out", onSelect: signOut },
+								]}
+							/>
 						</div>
 					</header>
 					<main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-7 lg:p-9">
@@ -926,12 +924,7 @@ function SecretReveal({
 }) {
 	const [copyError, setCopyError] = useState("");
 	return (
-		<div
-			className="modal modal-open"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="created-key-title"
-		>
+		<Dialog labelledBy="created-key-title" onClose={onClose}>
 			<div className="modal-box max-w-2xl">
 				<h2 id="created-key-title" className="text-xl font-semibold">
 					Copy your new key
@@ -980,14 +973,7 @@ function SecretReveal({
 					</button>
 				</div>
 			</div>
-			<button
-				className="modal-backdrop"
-				onClick={onClose}
-				aria-label="Close key dialog"
-			>
-				Close
-			</button>
-		</div>
+		</Dialog>
 	);
 }
 
@@ -1448,35 +1434,6 @@ function Overview({
 		</div>
 	);
 }
-function Empty({
-	title,
-	body,
-	action,
-	onClick,
-}: {
-	title: string;
-	body: string;
-	action?: string;
-	onClick?: () => void;
-}) {
-	return (
-		<div className="rounded-box border border-dashed border-base-300 bg-base-200/50 p-7 text-center">
-			<div className="mx-auto grid size-10 place-items-center rounded-full bg-base-200 text-lg">
-				<ActionIcon name="empty" />
-			</div>
-			<h3 className="mt-3 font-semibold">{title}</h3>
-			<p className="mx-auto mt-1 max-w-md text-sm text-base-content/60">
-				{body}
-			</p>
-			{action && (
-				<button className="btn btn-primary btn-sm mt-4" onClick={onClick}>
-					{action}
-				</button>
-			)}
-		</div>
-	);
-}
-
 function Team({
 	members,
 	canEdit,
@@ -1598,10 +1555,7 @@ function RolesPage() {
 			/>
 			{roles.isPending && (
 				<div className="py-4">
-					<span
-						className="loading loading-spinner"
-						aria-label="Loading roles"
-					/>
+					<Loading label="Loading roles" />
 				</div>
 			)}
 			{roles.isError && (
@@ -2516,12 +2470,7 @@ function TaskEditor({
 	const [value, setValue] = useState(task);
 	const fieldId = useId();
 	return (
-		<div
-			className="modal modal-open"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="task-editor-title"
-		>
+		<Dialog labelledBy="task-editor-title" onClose={onClose} busy={busy}>
 			<div className="modal-box max-w-xl">
 				<h2 id="task-editor-title" className="text-xl font-semibold">
 					{task.id ? "Edit task" : "Add task"}
@@ -2530,7 +2479,7 @@ function TaskEditor({
 					className="mt-5 grid gap-4"
 					onSubmit={(event) => {
 						event.preventDefault();
-						onSave(value);
+						if (!busy) onSave(value);
 					}}
 				>
 					{error && (
@@ -2642,7 +2591,12 @@ function TaskEditor({
 						</label>
 					</div>
 					<div className="modal-action">
-						<button type="button" className="btn btn-ghost" onClick={onClose}>
+						<button
+							type="button"
+							className="btn btn-ghost"
+							onClick={onClose}
+							disabled={busy}
+						>
 							Cancel
 						</button>
 						<button className="btn btn-primary" disabled={busy}>
@@ -2652,14 +2606,7 @@ function TaskEditor({
 					</div>
 				</form>
 			</div>
-			<button
-				className="modal-backdrop"
-				onClick={onClose}
-				aria-label="Close task editor"
-			>
-				Close
-			</button>
-		</div>
+		</Dialog>
 	);
 }
 
@@ -2681,6 +2628,7 @@ function Social({
 	onAdd: () => void;
 }) {
 	const [filter, setFilter] = useState("all");
+	const tabsId = useId();
 	const shown = items.filter(
 		(post) => filter === "all" || post.status === filter,
 	);
@@ -2742,79 +2690,81 @@ function Social({
 					</div>
 				</div>
 			</section>
-			<div role="tablist" className="tabs tabs-boxed mb-5 w-fit bg-base-200">
-				{["all", "draft", "queued", "needs_review"].map((value) => (
-					<button
-						key={value}
-						role="tab"
-						aria-selected={filter === value}
-						className={`tab capitalize ${filter === value ? "tab-active" : ""}`}
-						onClick={() => setFilter(value)}
-					>
-						{value.replace("_", " ")}
-					</button>
-				))}
-			</div>
-			{shown.length ? (
-				<div className="grid gap-4 lg:grid-cols-2">
-					{shown.map((post) => {
-						const channel = connections.find((c) => c.id === post.connectionId);
-						return (
-							<article
-								key={post.id}
-								className="card border border-base-300 bg-base-100 shadow-sm"
-							>
-								<div className="card-body">
-									<div className="flex items-center justify-between gap-2">
-										<span className="badge badge-outline">
-											{channel?.platform || "Unassigned channel"}
-										</span>
-										<span
-											className={`badge ${post.status === "queued" ? "badge-success" : post.status === "needs_review" ? "badge-warning" : "badge-ghost"}`}
-										>
-											{post.status.replace("_", " ")}
-										</span>
-									</div>
-									<p className="whitespace-pre-wrap text-sm leading-relaxed">
-										{post.content}
-									</p>
-									<div className="flex items-center justify-between border-t border-base-200 pt-3 text-sm text-base-content/60">
-										<span>
-											{post.status === "draft"
-												? "No schedule"
-												: dateText(post.scheduledAt)}
-										</span>
-										{canEdit && (
-											<button
-												className="btn btn-ghost btn-sm"
-												onClick={() => onEdit(post)}
+			<Tabs
+				id={tabsId}
+				label="Social queue filters"
+				value={filter}
+				onValueChange={setFilter}
+				items={["all", "draft", "queued", "needs_review"].map((value) => ({
+					value,
+					label: value.replace("_", " "),
+				}))}
+				className="mb-5 capitalize"
+			/>
+			<TabPanel id={tabsId} value={filter}>
+				{shown.length ? (
+					<div className="grid gap-4 lg:grid-cols-2">
+						{shown.map((post) => {
+							const channel = connections.find(
+								(c) => c.id === post.connectionId,
+							);
+							return (
+								<article
+									key={post.id}
+									className="card border border-base-300 bg-base-100 shadow-sm"
+								>
+									<div className="card-body">
+										<div className="flex items-center justify-between gap-2">
+											<span className="badge badge-outline">
+												{channel?.platform || "Unassigned channel"}
+											</span>
+											<span
+												className={`badge ${post.status === "queued" ? "badge-success" : post.status === "needs_review" ? "badge-warning" : "badge-ghost"}`}
 											>
-												<ActionIcon name="edit" />
-												Edit
-											</button>
-										)}
+												{post.status.replace("_", " ")}
+											</span>
+										</div>
+										<p className="whitespace-pre-wrap text-sm leading-relaxed">
+											{post.content}
+										</p>
+										<div className="flex items-center justify-between border-t border-base-200 pt-3 text-sm text-base-content/60">
+											<span>
+												{post.status === "draft"
+													? "No schedule"
+													: dateText(post.scheduledAt)}
+											</span>
+											{canEdit && (
+												<button
+													className="btn btn-ghost btn-sm"
+													onClick={() => onEdit(post)}
+												>
+													<ActionIcon name="edit" />
+													Edit
+												</button>
+											)}
+										</div>
 									</div>
-								</div>
-							</article>
-						);
-					})}
-				</div>
-			) : (
-				<Empty
-					title="Nothing in the queue"
-					body={
-						connections.length === 0
-							? "Connect a social channel before composing a post."
-							: demoMode
-								? "Draft a post to plan content for your team. The demo does not publish posts."
-								: "Draft a post to plan content for your team. Social posting is not available yet."
-					}
-					action={
-						canEdit && connections.length > 0 ? "Compose post" : undefined
-					}
-					onClick={onAdd}
-				/>
-			)}
+								</article>
+							);
+						})}
+					</div>
+				) : (
+					<Empty
+						title="Nothing in the queue"
+						body={
+							connections.length === 0
+								? "Connect a social channel before composing a post."
+								: demoMode
+									? "Draft a post to plan content for your team. The demo does not publish posts."
+									: "Draft a post to plan content for your team. Social posting is not available yet."
+						}
+						action={
+							canEdit && connections.length > 0 ? "Compose post" : undefined
+						}
+						onClick={onAdd}
+					/>
+				)}
+			</TabPanel>
 		</>
 	);
 }
@@ -3110,9 +3060,9 @@ function Settings({
 								</p>
 							)}
 							{profileSaved && (
-								<p role="status" className="text-sm text-success">
+								<Toast onDismiss={() => setProfileSaved(false)}>
 									Profile saved.
-								</p>
+								</Toast>
 							)}
 							<button className="btn btn-primary w-fit" disabled={profileBusy}>
 								{profileBusy && (
@@ -3220,10 +3170,7 @@ function Settings({
 						</div>
 						{keysQuery.isPending && (
 							<div className="py-4">
-								<span
-									className="loading loading-spinner loading-sm"
-									aria-label="Loading keys"
-								/>
+								<Loading label="Loading keys" />
 							</div>
 						)}
 						{keysQuery.isError && (
@@ -3307,7 +3254,10 @@ function RecordDialog({
 	onClose: () => void;
 	onSubmit: (value: RecordDraft) => void;
 }) {
-	const [formError, setFormError] = useState("");
+	const [invalidField, setInvalidField] = useState<{
+		name: keyof RecordDraft;
+		message: string;
+	} | null>(null);
 	const [pictureBusy, setPictureBusy] = useState(false);
 	const fieldId = useId();
 	const isEdit = Boolean(initial);
@@ -3487,15 +3437,23 @@ function RecordDialog({
 			...(name === "avatarUrl" ? { avatarFileId: "" } : {}),
 		}));
 	}
+	function rejectField(name: keyof RecordDraft, message: string) {
+		setInvalidField({ name, message });
+		document.getElementById(`${fieldId}-${name}`)?.focus();
+	}
 	function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (busy || pictureBusy) return;
 		const requiredValue = kind === "post" ? values.content : values.name;
 		const required = v.safeParse(
 			v.pipe(v.string(), v.trim(), v.minLength(1)),
 			requiredValue,
 		);
 		if (!required.success) {
-			setFormError(kind === "post" ? "Add some post content." : "Add a name.");
+			rejectField(
+				kind === "post" ? "content" : "name",
+				kind === "post" ? "Add some post content." : "Add a name.",
+			);
 			return;
 		}
 		if (
@@ -3503,7 +3461,7 @@ function RecordDialog({
 			values.email.trim() &&
 			!v.safeParse(v.pipe(v.string(), v.email()), values.email).success
 		) {
-			setFormError("Enter a valid email address.");
+			rejectField("email", "Enter a valid email address.");
 			return;
 		}
 		if (
@@ -3512,23 +3470,27 @@ function RecordDialog({
 			values.password &&
 			values.password.length < 12
 		) {
-			setFormError("Use at least 12 characters for a temporary password.");
+			rejectField(
+				"password",
+				"Use at least 12 characters for a temporary password.",
+			);
 			return;
 		}
 		if (
 			kind === "member" &&
 			new TextEncoder().encode(values.bio).length > 2000
 		) {
-			setFormError("Bio must be 2000 bytes or fewer.");
+			rejectField("bio", "Bio must be 2000 bytes or fewer.");
 			return;
 		}
 		if (kind === "member" && !validAvatarUrl(values.avatarUrl.trim())) {
-			setFormError(
+			rejectField(
+				"avatarUrl",
 				"Enter an HTTPS image URL without credentials (2048 bytes maximum).",
 			);
 			return;
 		}
-		setFormError("");
+		setInvalidField(null);
 		onSubmit({
 			...values,
 			id: isEdit ? values.id : "",
@@ -3541,19 +3503,12 @@ function RecordDialog({
 		});
 	}
 	return (
-		<div
-			className="modal modal-open"
-			role="presentation"
-			onMouseDown={(event) => {
-				if (event.target === event.currentTarget && !busy) onClose();
-			}}
+		<Dialog
+			labelledBy="record-title"
+			onClose={onClose}
+			busy={busy || pictureBusy}
 		>
-			<section
-				className="modal-box max-h-[90dvh] max-w-2xl overflow-hidden flex flex-col"
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="record-title"
-			>
+			<section className="modal-box max-h-[90dvh] max-w-2xl overflow-hidden flex flex-col">
 				<div className="flex items-start justify-between">
 					<div>
 						{kind !== "member" && (
@@ -3571,7 +3526,7 @@ function RecordDialog({
 						aria-label="Close dialog"
 						title="Close dialog"
 						onClick={onClose}
-						disabled={busy}
+						disabled={busy || pictureBusy}
 					>
 						<ActionIcon name="close" />
 					</button>
@@ -3620,11 +3575,7 @@ function RecordDialog({
 						)}
 					</div>
 				)}
-				{(formError || error) && (
-					<div role="alert" className="alert alert-error mt-4">
-						{formError || error}
-					</div>
-				)}
+				{error && <Notice className="mt-4">{error}</Notice>}
 				<form
 					id={`${fieldId}-form`}
 					className="mt-5 grid min-h-0 gap-4 overflow-y-auto sm:grid-cols-2 pr-1"
@@ -3678,46 +3629,57 @@ function RecordDialog({
 						</section>
 					)}
 					{fields.map((field) => (
-						<div
+						<Field
 							key={field.name}
-							className={`form-control grid gap-1 min-w-0 ${field.textarea ? "sm:col-span-2" : ""}`}
+							id={`${fieldId}-${field.name}`}
+							label={field.label}
+							error={
+								invalidField?.name === field.name
+									? invalidField.message
+									: undefined
+							}
+							className={field.textarea ? "sm:col-span-2" : ""}
 						>
-							<label
-								className="label-text font-medium"
-								htmlFor={`${fieldId}-${field.name}`}
-							>
-								{field.label}
-							</label>
-							{field.options ? (
-								<select
-									id={`${fieldId}-${field.name}`}
-									className="select select-bordered w-full"
-									value={values[field.name]}
-									onChange={(event) => update(field.name, event.target.value)}
-								>
-									{field.options.map(([value, label]) => (
-										<option key={value} value={value}>
-											{label}
-										</option>
-									))}
-								</select>
-							) : field.textarea ? (
-								<textarea
-									id={`${fieldId}-${field.name}`}
-									className={`textarea textarea-bordered w-full ${kind === "member" ? "min-h-20" : "min-h-28"}`}
-									value={values[field.name]}
-									onChange={(event) => update(field.name, event.target.value)}
-								/>
-							) : (
-								<input
-									id={`${fieldId}-${field.name}`}
-									className="input input-bordered w-full"
-									type={field.type || "text"}
-									value={values[field.name]}
-									onChange={(event) => update(field.name, event.target.value)}
-								/>
+							{(control) => (
+								<>
+									{field.options ? (
+										<select
+											{...control}
+											className="select select-bordered w-full"
+											value={values[field.name]}
+											onChange={(event) =>
+												update(field.name, event.target.value)
+											}
+										>
+											{field.options.map(([value, label]) => (
+												<option key={value} value={value}>
+													{label}
+												</option>
+											))}
+										</select>
+									) : field.textarea ? (
+										<textarea
+											{...control}
+											className={`textarea textarea-bordered w-full ${kind === "member" ? "min-h-20" : "min-h-28"}`}
+											value={values[field.name]}
+											onChange={(event) =>
+												update(field.name, event.target.value)
+											}
+										/>
+									) : (
+										<input
+											{...control}
+											className="input input-bordered w-full"
+											type={field.type || "text"}
+											value={values[field.name]}
+											onChange={(event) =>
+												update(field.name, event.target.value)
+											}
+										/>
+									)}
+								</>
 							)}
-						</div>
+						</Field>
 					))}
 					{kind === "member" && values.kind !== "agent" && (
 						<label className="form-control grid gap-2 sm:col-span-2">
@@ -3729,6 +3691,13 @@ function RecordDialog({
 							</span>
 							<input
 								className="input input-bordered w-full"
+								id={`${fieldId}-password`}
+								aria-invalid={invalidField?.name === "password" || undefined}
+								aria-describedby={
+									invalidField?.name === "password"
+										? `${fieldId}-password-error`
+										: undefined
+								}
 								type="password"
 								autoComplete="new-password"
 								value={values.password}
@@ -3739,6 +3708,15 @@ function RecordDialog({
 									}))
 								}
 							/>
+							{invalidField?.name === "password" && (
+								<span
+									id={`${fieldId}-password-error`}
+									role="alert"
+									className="text-sm text-error"
+								>
+									{invalidField.message}
+								</span>
+							)}
 						</label>
 					)}
 				</form>
@@ -3747,21 +3725,21 @@ function RecordDialog({
 						type="button"
 						className="btn btn-ghost"
 						onClick={onClose}
-						disabled={busy}
+						disabled={busy || pictureBusy}
 					>
 						Cancel
 					</button>
-					<button
+					<Button
 						type="submit"
 						form={`${fieldId}-form`}
 						className="btn btn-primary"
-						disabled={busy || pictureBusy}
+						busy={busy}
+						disabled={pictureBusy}
 					>
-						{busy && <span className="loading loading-spinner loading-sm" />}
 						{isEdit ? "Save changes" : `Add ${labels[kind]}`}
-					</button>
+					</Button>
 				</div>
 			</section>
-		</div>
+		</Dialog>
 	);
 }

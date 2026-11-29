@@ -99,3 +99,12 @@ claim about the ecosystem.
 **Placement**: The route/workflow inventory, interaction and theme rules, checklist, standalone diagrams and desktop/mobile previews live under `docs/ux` and are routed through the docs manifest.
 **Constraints applied**: Preserve current capabilities, URLs, 35 themes, real RPC data, shared human/AI authorization, drafts, exact reviews, session safety and explicit external-action permissions. Static placeholders are labelled design diagrams, not sample office records.
 **Deferred**: Runtime UI changes are delivered by #14–#26 and verified in #27. These references show intended light-theme layouts and do not claim implemented interactions or accessibility compliance.
+
+
+## Shared React interface primitives — 2026-11-29
+
+**Decision**: Build a small functional `ui/` layer over native dialog/button/input semantics, the installed Floating UI interactions and DaisyUI semantic styles.
+**Context**: Custom record dialogs lacked focus containment and keyboard dismissal, the account menu lacked arrow navigation, and the social filters lacked roving selection. A shared foundation should repair those behaviors before the module rework.
+**Placement**: `apps/web/src/ui/` contains Dialog, Menu, Tabs, Button, Field and feedback components. Shared font/geometry/theme tokens remain in `styles.css`; existing icons and avatars are reused.
+**Constraints applied**: Keep React, all 35 themes, actual RPC data/receipts, draft and session safety, one-time secrets and existing revision-conflict behavior. Bundle the already pinned Noto Sans locally. Use real-server browser regressions, including held write responses, and a coarse-pointer check rather than markup-only assertions.
+**Deferred**: Shell/navigation and each screen's layout/workflow migration remain #15–#21. Existing DaisyUI tables, badges and drawer styles remain the semantic foundation; no second component framework or automatic stale-write retry is added. Final cross-screen and accessibility acceptance remains #27.
