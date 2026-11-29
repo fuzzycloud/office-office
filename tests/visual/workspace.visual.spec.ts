@@ -274,6 +274,12 @@ test("Approved office screens retain layout and SVG icons", async ({
 	await expect(
 		page.getByRole("button", { name: `Open task: ${task.title}`, exact: true }),
 	).toBeVisible();
+	await ready(page);
+	await expect(page).toHaveScreenshot("project-list.png");
+	await page
+		.getByRole("tablist", { name: "Task view", exact: true })
+		.getByRole("tab", { name: "Board", exact: true })
+		.click();
 	const mobile = testInfo.project.name.endsWith("mobile");
 	if (mobile) {
 		await page
@@ -321,7 +327,7 @@ test("Approved office screens retain layout and SVG icons", async ({
 		await page.keyboard.press("Escape");
 	}
 	await expect(
-		page.getByRole("region", { name: "Sample launch workspace", exact: true }),
+		page.getByRole("region", { name: "Project workspace", exact: true }),
 	).toHaveScreenshot("board.png", {
 		stylePath: resolve(__dirname, "component-screenshot.css"),
 	});

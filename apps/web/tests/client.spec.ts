@@ -9,7 +9,15 @@ test("focused reads unwrap their domain records and preserve request IDs", async
 		createRouterTransport((router) =>
 			router.service(OfficeService, {
 				getMember: (req) => ({ member: { id: req.id, name: "Ada" } }),
-				getTask: (req) => ({ task: { id: req.id, title: "Review" } }),
+				getProject: (req) => ({
+					project: { id: req.id, name: "Launch", revision: 3 },
+				}),
+				getBoard: (req) => ({
+					board: { id: req.id, name: "Main", revision: 2 },
+				}),
+				getTask: (req) => ({
+					task: { id: req.id, title: "Review", revision: 5 },
+				}),
 				getReport: (req) => ({
 					report: { id: req.id, revision: req.revision, title: "Findings" },
 				}),
@@ -20,9 +28,20 @@ test("focused reads unwrap their domain records and preserve request IDs", async
 		id: "member-1",
 		name: "Ada",
 	});
+	expect(await api.getProject("project-2")).toMatchObject({
+		id: "project-2",
+		name: "Launch",
+		revision: 3,
+	});
+	expect(await api.getBoard("board-3")).toMatchObject({
+		id: "board-3",
+		name: "Main",
+		revision: 2,
+	});
 	expect(await api.getTask("task-2")).toMatchObject({
 		id: "task-2",
 		title: "Review",
+		revision: 5,
 	});
 	expect(await api.getReport("report-3", 4)).toMatchObject({
 		id: "report-3",
@@ -31,12 +50,20 @@ test("focused reads unwrap their domain records and preserve request IDs", async
 	});
 });
 
-for (const record of ["member", "task", "report"] as const) {
+for (const record of [
+	"member",
+	"project",
+	"board",
+	"task",
+	"report",
+] as const) {
 	test(`missing ${record} never resolves as an absent record`, async () => {
 		const api = createOfficeClient(
 			createRouterTransport((router) =>
 				router.service(OfficeService, {
 					getMember: () => ({}),
+					getProject: () => ({}),
+					getBoard: () => ({}),
 					getTask: () => ({}),
 					getReport: () => ({}),
 				}),
@@ -44,12 +71,120 @@ for (const record of ["member", "task", "report"] as const) {
 		);
 		const read = {
 			member: api.getMember,
+			project: api.getProject,
+			board: api.getBoard,
 			task: api.getTask,
 			report: api.getReport,
 		}[record];
 		await expect(read("missing")).rejects.toThrow(/missing/i);
 	});
 }
+
+test("project, board and task saves forward the record revision", async () => {
+	const forwarded: number[] = [];
+	const project = {
+		id: "project-1",
+		name: "Launch",
+		customerId: "",
+		ownerId: "",
+		status: "active",
+		summary: "",
+		targetDate: "",
+		revision: 7,
+	};
+	const board = {
+		id: "board-1",
+		projectId: project.id,
+		name: "Main",
+		columns: ["Backlog"],
+		revision: 4,
+	};
+	const task = {
+		id: "task-1",
+		projectId: project.id,
+		boardId: board.id,
+		column: "Backlog",
+		title: "Review",
+		description: "",
+		assigneeId: "",
+		priority: "medium",
+		dueDate: "",
+		revision: 9,
+	};
+	const api = createOfficeClient(
+		createRouterTransport((router) =>
+			router.service(OfficeService, {
+				saveProject: (req) => {
+					forwarded.push(req.project?.revision ?? -1);
+					return { project: req.project };
+				},
+				saveBoard: (req) => {
+					forwarded.push(req.board?.revision ?? -1);
+					return { board: req.board };
+				},
+				saveTask: (req) => {
+					forwarded.push(req.task?.revision ?? -1);
+					return { task: req.task };
+				},
+			}),
+		),
+	);
+
+	expect(await api.saveProject(project)).toMatchObject({
+		project: { id: project.id, revision: project.revision },
+	});
+	expect(await api.saveBoard(board)).toMatchObject({
+		board: { id: board.id, revision: board.revision },
+	});
+	expect(await api.saveTask(task)).toMatchObject({
+		task: { id: task.id, revision: task.revision },
+	});
+	expect(forwarded).toEqual([project.revision, board.revision, task.revision]);
+});
+
+test("project, board and task saves reject missing saved records", async () => {
+	const api = createOfficeClient(
+		createRouterTransport((router) =>
+			router.service(OfficeService, {
+				saveProject: () => ({}),
+				saveBoard: () => ({}),
+				saveTask: () => ({}),
+			}),
+		),
+	);
+	const project = {
+		id: "",
+		name: "Launch",
+		customerId: "",
+		ownerId: "",
+		status: "active",
+		summary: "",
+		targetDate: "",
+		revision: 0,
+	};
+	const board = {
+		id: "",
+		projectId: "project-1",
+		name: "Main",
+		columns: ["Backlog"],
+		revision: 0,
+	};
+	const task = {
+		id: "",
+		projectId: "project-1",
+		boardId: "board-1",
+		column: "Backlog",
+		title: "Review",
+		description: "",
+		assigneeId: "",
+		priority: "medium",
+		dueDate: "",
+		revision: 0,
+	};
+	await expect(api.saveProject(project)).rejects.toThrow(/missing/i);
+	await expect(api.saveBoard(board)).rejects.toThrow(/missing/i);
+	await expect(api.saveTask(task)).rejects.toThrow(/missing/i);
+});
 
 test("list results retain totals and continuation offsets", async () => {
 	const api = createOfficeClient(
@@ -247,6 +382,7 @@ test("task conversion retains both the source message and new task", async () =>
 			assigneeId: "",
 			priority: "normal",
 			dueDate: "",
+			revision: 0,
 		}),
 	).toMatchObject({
 		message: { id: "message-1", revision: 2 },

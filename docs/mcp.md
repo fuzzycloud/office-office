@@ -130,3 +130,12 @@ An acknowledgement may include `result_kind`, `result_id`, `result_revision` for
 actual reply/report/review. Read, claim and resolution feedback is visible to the
 request sender in their authorized activity feed. It is not evidence that an
 external process started unless that client actually reports its work.
+
+### Board and task update versions
+
+`office_save_board` and `office_save_task` accept `revision`: omit it or use zero
+only when creating a record with an empty ID. For an existing ID, read its current
+record and pass that exact positive revision. Successful saves return the new
+revision. Stale or missing update versions fail without an automatic retry; read
+again and review your intended changes. Negative, fractional, string or out-of-range
+versions are invalid. Task comment counts do not change the task editing revision.

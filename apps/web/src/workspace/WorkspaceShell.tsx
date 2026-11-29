@@ -102,7 +102,7 @@ export function WorkspaceShell({
 				)
 			)
 				return;
-			if (document.querySelector("dialog[open]")) return;
+			if (document.querySelector("dialog:modal")) return;
 			event.preventDefault();
 			setCommandsOpen(true);
 		}

@@ -282,7 +282,7 @@ async fn reports_are_versioned_role_authorized_and_replayed() {
         .unwrap();
     let task = ok(&router, "SaveTask", Some(token), json!({"task":{"projectId":project_one_id, "boardId":board_one["id"], "column":"Todo", "title":"Research task", "priority":"medium"}})).await;
     let linked = ok(&router, "SaveReport", Some(token), json!({"report":{"title":"Linked report", "kind":"research", "status":"draft", "projectId":project_one_id, "taskId":task["task"]["id"]}})).await;
-    assert_eq!(rpc(&router, "SaveTask", Some(token), json!({"task":{"id":task["task"]["id"], "projectId":project_two_id, "boardId":board_two["id"], "column":"Todo", "title":"Moved research task", "priority":"medium"}})).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(rpc(&router, "SaveTask", Some(token), json!({"task":{"id":task["task"]["id"], "revision":task["task"]["revision"], "projectId":project_two_id, "boardId":board_two["id"], "column":"Todo", "title":"Moved research task", "priority":"medium"}})).await.0, StatusCode::BAD_REQUEST);
     let linked_id = linked["report"]["id"].as_str().unwrap().to_string();
     service.close().await.unwrap();
     drop(router);

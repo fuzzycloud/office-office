@@ -39,8 +39,15 @@ test("Browser assignments, structured mentions and replies reach notification po
 		has: page.getByRole("heading", { name: task.title, exact: true }),
 	});
 	await dialog.getByRole("button", { name: "Edit task", exact: true }).click();
-	await dialog.getByLabel("Owner", { exact: true }).selectOption(member.id);
-	await dialog.getByRole("button", { name: "Save task", exact: true }).click();
+	const taskEditor = page.getByRole("dialog", {
+		name: "Edit task",
+		exact: true,
+	});
+	await taskEditor.getByLabel("Owner", { exact: true }).selectOption(member.id);
+	await taskEditor
+		.getByRole("button", { name: "Save task", exact: true })
+		.click();
+	await expect(taskEditor).not.toBeVisible();
 	await expect(
 		dialog.getByRole("button", { name: "Edit task", exact: true }),
 	).toBeVisible();

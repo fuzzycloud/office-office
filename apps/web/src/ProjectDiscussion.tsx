@@ -139,6 +139,7 @@ export default function ProjectDiscussion({
 				assigneeId: "",
 				priority: "medium",
 				dueDate: "",
+				revision: 0,
 			});
 		},
 		onSuccess: async () => {

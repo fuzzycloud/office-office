@@ -1,0 +1,186 @@
+.project-workspace {
+	display: grid;
+	gap: 20px;
+	min-width: 0;
+	align-items: start;
+}
+.project-workspace-main {
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
+	display: grid;
+	gap: 16px;
+}
+.project-selectors {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: end;
+}
+.project-selectors .office-field {
+	flex: 1;
+	min-width: 140px;
+	max-width: 280px;
+}
+.project-heading {
+	display: flex;
+	align-items: start;
+	justify-content: space-between;
+	gap: 16px;
+}
+.project-heading h2 {
+	font-size: 20px;
+	font-weight: 600;
+}
+.project-heading p {
+	margin-top: 6px;
+	color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+.project-heading .project-metadata {
+	font-size: 12px;
+}
+.project-view-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+.project-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: end;
+}
+.project-filters .office-field {
+	min-width: 120px;
+	flex: 1;
+}
+.project-filters .office-field:first-child {
+	flex: 2;
+}
+.project-task-table {
+	overflow-x: auto;
+	border: 1px solid var(--color-base-300);
+	border-radius: var(--office-radius-md, 8px);
+}
+.project-task-table table {
+	width: 100%;
+}
+.project-task-table th {
+	font-weight: 600;
+	color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+.project-task-table td,
+.project-task-table th {
+	padding: 12px;
+	border-bottom: 1px solid var(--color-base-300);
+	text-align: left;
+}
+.project-task-table td:first-child {
+	min-width: 220px;
+}
+.task-comment-count {
+	display: block;
+	font-size: 12px;
+	opacity: 0.6;
+	margin-top: 4px;
+}
+.project-task-board {
+	overflow-x: auto;
+	max-width: 100%;
+}
+.project-workspace .task-row {
+	min-width: 0;
+}
+.project-workspace .task-row button {
+	text-align: left;
+}
+.project-task-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.task-context-dialog {
+	position: relative;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--color-base-300);
+	border-radius: 8px;
+	background: var(--color-base-100);
+	color: var(--color-base-content);
+	width: 100%;
+	max-width: none;
+	max-height: none;
+	overflow: visible;
+}
+.task-context-dialog .task-detail-box {
+	padding: 20px;
+	width: 100%;
+	max-width: none;
+	max-height: none;
+	overflow: visible;
+}
+.task-context-dialog .task-detail-layout {
+	display: flex;
+	flex-direction: column;
+}
+.task-context-dialog .task-detail-content {
+	min-width: 0;
+}
+.task-context-dialog .task-properties {
+	border-left: 0;
+}
+@media (min-width: 1100px) {
+	.project-workspace.has-task-detail {
+		grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+	}
+	.task-context-dialog {
+		position: sticky;
+		top: 68px;
+		max-height: calc(100dvh - 88px);
+		overflow-y: auto;
+	}
+	.project-workspace.has-task-detail .project-task-table table {
+		min-width: 680px;
+	}
+}
+@media (max-width: 719px) {
+	.project-selectors .office-field {
+		max-width: none;
+	}
+	.project-heading {
+		flex-direction: column;
+	}
+	.project-filters .office-field {
+		flex-basis: 40%;
+	}
+	.project-filters .office-field:first-child {
+		flex-basis: 100%;
+	}
+}
+
+.task-context-dialog .task-detail-header h2 {
+	font-size: 20px;
+}
+.task-context-dialog .task-detail-content {
+	padding: 16px 0;
+}
+.task-context-dialog .task-properties {
+	padding: 16px;
+	border-top: 1px solid var(--color-base-300);
+}
+.task-context-dialog .task-properties dl {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (pointer: coarse) {
+	.task-detail-header .btn-circle {
+		min-width: var(--office-touch-target);
+		min-height: var(--office-touch-target);
+	}
+}
+
+.project-heading > div {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}

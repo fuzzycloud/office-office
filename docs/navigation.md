@@ -58,3 +58,15 @@ explanations live in relevant settings/status content rather than a global banne
 on every screen. Session recovery, private-cache invalidation and write ownership
 remain in App; shell and command state unmount when the authenticated workspace
 leaves the tree.
+
+## Project workflow context
+
+`projects/search.ts` validates bounded `projectId`, `boardId`, `view`, `q`, `owner`,
+`priority`, `status` and `create` selectors alongside existing source selectors.
+List is the default task view; a board source link opens Board unless its URL explicitly selects List. Task opening pushes history; filter/view changes
+replace the current entry without resetting scroll. Closing a task preserves the
+board filters and returns focus to its task control where available. Invalid
+explicit project/board/task sources offer recovery without choosing another record.
+Project-only search changes avoid workspace revalidation on every keystroke;
+entering the section still revalidates data. Global project creation merges into
+existing project context so cancellation keeps that context.

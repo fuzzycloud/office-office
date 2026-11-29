@@ -189,8 +189,8 @@ test("A board source opens that project's exact board", async ({
 	);
 	await page.goto(`/projects?sourceKind=board&sourceId=${board.id}`);
 	await expect(
-		page.getByRole("tab", { name: /Sample editorial board/ }),
-	).toHaveAttribute("aria-selected", "true");
+		page.getByRole("combobox", { name: "Board", exact: true }),
+	).toHaveValue(board.id);
 	await expect(
 		page.getByRole("region", { name: "Ideas, 1 tasks", exact: true }),
 	).toBeVisible();

@@ -9,7 +9,13 @@ async function openBoard(page: Page, url: string, token: string) {
 	}, token);
 	await page.goto(url);
 	await page.getByRole("link", { name: /^Projects/ }).click();
-	await page.getByRole("button", { name: /Sample launch/ }).click();
+	await page.getByLabel("Project", { exact: true }).selectOption({
+		label: "Sample launch",
+	});
+	await page
+		.getByRole("tablist", { name: "Task view", exact: true })
+		.getByRole("tab", { name: "Board", exact: true })
+		.click();
 	await expect(
 		page.getByRole("button", { name: `Open task: ${taskTitle}`, exact: true }),
 	).toBeVisible();
@@ -110,7 +116,13 @@ test("sample board counts, search, owner and priority filters; drag and accessib
 		.toBe("In progress");
 	await page.reload();
 	await page.getByRole("link", { name: /^Projects/ }).click();
-	await page.getByRole("button", { name: /Sample launch/ }).click();
+	await page.getByLabel("Project", { exact: true }).selectOption({
+		label: "Sample launch",
+	});
+	await page
+		.getByRole("tablist", { name: "Task view", exact: true })
+		.getByRole("tab", { name: "Board", exact: true })
+		.click();
 	await expect(
 		page
 			.getByRole("region", { name: "In progress, 1 tasks", exact: true })
@@ -186,7 +198,13 @@ test("comments create, edit and soft-delete with durable counts and linked resea
 		.click();
 	await page.reload();
 	await page.getByRole("link", { name: /^Projects/ }).click();
-	await page.getByRole("button", { name: /Sample launch/ }).click();
+	await page.getByLabel("Project", { exact: true }).selectOption({
+		label: "Sample launch",
+	});
+	await page
+		.getByRole("tablist", { name: "Task view", exact: true })
+		.getByRole("tab", { name: "Board", exact: true })
+		.click();
 	await expect(
 		page.getByRole("button", { name: `Open task: ${taskTitle}`, exact: true }),
 	).toContainText("3 comments");
@@ -359,19 +377,21 @@ test("task edits retain their board and custom properties across project switche
 		.click();
 	const dialog = page.getByRole("dialog");
 	await dialog.getByRole("button", { name: "Edit task", exact: true }).click();
+	const editor = page.getByRole("dialog", { name: "Edit task", exact: true });
 	for (const field of ["Owner", "Priority", "Column", "Due date"]) {
 		await expect(
-			dialog.getByLabel(field, { exact: true }),
+			editor.getByLabel(field, { exact: true }),
 		).toHaveAccessibleName(field);
 	}
-	await dialog
+	await editor
 		.getByLabel("Description", { exact: true })
 		.fill("A persisted task edit with custom properties.");
-	await dialog.getByLabel("Owner", { exact: true }).selectOption(user.id);
-	await dialog.getByLabel("Priority", { exact: true }).selectOption("urgent");
-	await dialog.getByLabel("Column", { exact: true }).selectOption("Review");
-	await dialog.getByLabel("Due date", { exact: true }).fill("2027-02-14");
-	await dialog.getByRole("button", { name: "Save task", exact: true }).click();
+	await editor.getByLabel("Owner", { exact: true }).selectOption(user.id);
+	await editor.getByLabel("Priority", { exact: true }).selectOption("urgent");
+	await editor.getByLabel("Column", { exact: true }).selectOption("Review");
+	await editor.getByLabel("Due date", { exact: true }).fill("2027-02-14");
+	await editor.getByRole("button", { name: "Save task", exact: true }).click();
+	await expect(editor).not.toBeVisible();
 	await expect(
 		dialog.getByRole("button", { name: "Edit task", exact: true }),
 	).toBeVisible();
@@ -379,11 +399,11 @@ test("task edits retain their board and custom properties across project switche
 		.getByRole("button", { name: "Close task details", exact: true })
 		.first()
 		.click();
-	const boards = page.getByRole("tablist", {
-		name: "Project boards",
-		exact: true,
-	});
-	await boards.getByRole("tab", { name: /Sample editorial board/ }).click();
+	await page
+		.getByRole("combobox", { name: "Board", exact: true })
+		.selectOption({
+			label: "Sample editorial board",
+		});
 	await expect(
 		page.getByRole("button", { name: `Open task: ${taskTitle}`, exact: true }),
 	).toHaveCount(0);
@@ -393,9 +413,13 @@ test("task edits retain their board and custom properties across project switche
 			exact: true,
 		}),
 	).toBeVisible();
-	await page.getByRole("button", { name: /Sample customer discovery/ }).click();
+	await page.getByLabel("Project", { exact: true }).selectOption({
+		label: "Sample customer discovery",
+	});
 	await expect(
-		boards.getByRole("tab", { name: /Sample editorial board/ }),
+		page
+			.getByRole("combobox", { name: "Board", exact: true })
+			.getByRole("option", { name: /Sample editorial board/ }),
 	).toHaveCount(0);
 	await expect(
 		page.getByRole("button", {
@@ -403,8 +427,18 @@ test("task edits retain their board and custom properties across project switche
 			exact: true,
 		}),
 	).toHaveCount(0);
-	await page.getByRole("button", { name: /Sample launch/ }).click();
-	await boards.getByRole("tab", { name: new RegExp(mainBoard.name) }).click();
+	await page.getByLabel("Project", { exact: true }).selectOption({
+		label: "Sample launch",
+	});
+	await page
+		.getByRole("combobox", { name: "Board", exact: true })
+		.selectOption({
+			label: mainBoard.name,
+		});
+	await page
+		.getByRole("tablist", { name: "Task view", exact: true })
+		.getByRole("tab", { name: "Board", exact: true })
+		.click();
 	await expect(
 		page
 			.getByRole("region", { name: "Review, 3 tasks", exact: true })
@@ -412,22 +446,34 @@ test("task edits retain their board and custom properties across project switche
 	).toBeVisible();
 	await page.reload();
 	await page.getByRole("link", { name: /^Projects/ }).click();
+	await page.getByLabel("Project", { exact: true }).selectOption({
+		label: "Sample launch",
+	});
+	await page
+		.getByRole("combobox", { name: "Board", exact: true })
+		.selectOption({
+			label: mainBoard.name,
+		});
 	await page
 		.getByRole("button", { name: `Open task: ${taskTitle}`, exact: true })
 		.click();
 	await dialog.getByRole("button", { name: "Edit task", exact: true }).click();
-	await expect(dialog.getByLabel("Priority", { exact: true })).toHaveValue(
-		"urgent",
-	);
-	await expect(dialog.getByLabel("Column", { exact: true })).toHaveValue(
-		"Review",
-	);
-	await expect(dialog.getByLabel("Owner", { exact: true })).toHaveValue(
+	const reopenedEditor = page.getByRole("dialog", {
+		name: "Edit task",
+		exact: true,
+	});
+	await expect(
+		reopenedEditor.getByLabel("Priority", { exact: true }),
+	).toHaveValue("urgent");
+	await expect(
+		reopenedEditor.getByLabel("Column", { exact: true }),
+	).toHaveValue("Review");
+	await expect(reopenedEditor.getByLabel("Owner", { exact: true })).toHaveValue(
 		user.id,
 	);
-	await expect(dialog.getByLabel("Due date", { exact: true })).toHaveValue(
-		"2027-02-14",
-	);
+	await expect(
+		reopenedEditor.getByLabel("Due date", { exact: true }),
+	).toHaveValue("2027-02-14");
 	const current = await (await office.rpc("GetWorkspace", {}, token)).json();
 	expect(
 		current.tasks.find((item: { id: string }) => item.id === task.id),

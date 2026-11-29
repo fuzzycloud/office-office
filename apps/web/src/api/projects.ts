@@ -5,6 +5,8 @@ import {
 	CreateTaskFromMessageRequestSchema,
 	DeleteProjectMessageRequestSchema,
 	DeleteTaskCommentRequestSchema,
+	GetBoardRequestSchema,
+	GetProjectRequestSchema,
 	GetTaskRequestSchema,
 	ListProjectDiscussionRequestSchema,
 	ListTaskDiscussionRequestSchema,
@@ -22,26 +24,35 @@ import type { Board, Project, RecordReference, Task } from "./types";
 
 export function createProjectsApi(client: Client<typeof OfficeService>) {
 	async function saveProject(project: Project, options?: CallOptions) {
-		return client.saveProject(
+		const response = await client.saveProject(
 			create(SaveProjectRequestSchema, {
 				project: create(ProjectSchema, project),
 			}),
 			options,
 		);
+		if (!response.project)
+			throw new Error("The project response is missing its project.");
+		return { ...response, project: response.project };
 	}
 
 	async function saveBoard(board: Board, options?: CallOptions) {
-		return client.saveBoard(
+		const response = await client.saveBoard(
 			create(SaveBoardRequestSchema, { board: create(BoardSchema, board) }),
 			options,
 		);
+		if (!response.board)
+			throw new Error("The board response is missing its board.");
+		return { ...response, board: response.board };
 	}
 
 	async function saveTask(task: Task, options?: CallOptions) {
-		return client.saveTask(
+		const response = await client.saveTask(
 			create(SaveTaskRequestSchema, { task: create(TaskSchema, task) }),
 			options,
 		);
+		if (!response.task)
+			throw new Error("The task response is missing its task.");
+		return { ...response, task: response.task };
 	}
 
 	async function listTaskDiscussion(taskId: string, options?: CallOptions) {
@@ -155,7 +166,29 @@ export function createProjectsApi(client: Client<typeof OfficeService>) {
 			throw new Error("The task response is missing its task.");
 		return response.task;
 	}
+	async function getProject(id: string, options?: CallOptions) {
+		const response = await client.getProject(
+			create(GetProjectRequestSchema, { id }),
+			options,
+		);
+		if (!response.project)
+			throw new Error("The project response is missing its project.");
+		return response.project;
+	}
+
+	async function getBoard(id: string, options?: CallOptions) {
+		const response = await client.getBoard(
+			create(GetBoardRequestSchema, { id }),
+			options,
+		);
+		if (!response.board)
+			throw new Error("The board response is missing its board.");
+		return response.board;
+	}
+
 	return {
+		getBoard,
+		getProject,
 		saveProject,
 		saveBoard,
 		saveTask,

@@ -105,7 +105,7 @@ async fn boards_tasks_and_moves_validate_project_and_columns() {
     assert_eq!(status, StatusCode::OK, "{task}");
     let task_id = task["task"]["id"].as_str().unwrap();
     let (status, moved) = rpc(&app, "SaveTask", Some(&token), json!({"task":{
-        "id":task_id, "projectId":project_id, "boardId":board_id, "column":"Doing", "title":"Ship", "priority":"high"
+        "id":task_id, "revision":task["task"]["revision"], "projectId":project_id, "boardId":board_id, "column":"Doing", "title":"Ship", "priority":"high"
     }})).await;
     assert_eq!(status, StatusCode::OK, "{moved}");
     assert_eq!(moved["task"]["column"], "Doing");
@@ -127,7 +127,7 @@ async fn boards_tasks_and_moves_validate_project_and_columns() {
             "SaveBoard",
             Some(&token),
             json!({"board":{
-                "id":board_id, "projectId":project_id, "name":"Delivery", "columns":["Ready","Done"]
+                "id":board_id, "revision":board["board"]["revision"], "projectId":project_id, "name":"Delivery", "columns":["Ready","Done"]
             }})
         )
         .await

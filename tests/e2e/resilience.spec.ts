@@ -108,7 +108,9 @@ test("a failed comment request preserves the draft and retry commits exactly onc
 	);
 	await page.goto("/");
 	await page.getByRole("link", { name: /^Projects/ }).click();
-	await page.getByRole("button", { name: /Sample launch/ }).click();
+	await page
+		.getByRole("combobox", { name: "Project", exact: true })
+		.selectOption({ label: "Sample launch" });
 	await page
 		.getByRole("button", { name: `Open task: ${task.title}`, exact: true })
 		.click();
@@ -164,7 +166,9 @@ test("a failed comment request preserves the draft and retry commits exactly onc
 	expect(saved.activity).toHaveLength(before.activity.length + 1);
 	await page.reload();
 	await page.getByRole("link", { name: /^Projects/ }).click();
-	await page.getByRole("button", { name: /Sample launch/ }).click();
+	await page
+		.getByRole("combobox", { name: "Project", exact: true })
+		.selectOption({ label: "Sample launch" });
 	await page
 		.getByRole("button", { name: `Open task: ${task.title}`, exact: true })
 		.click();

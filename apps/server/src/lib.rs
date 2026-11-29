@@ -31,6 +31,7 @@ mod demo;
 pub mod files;
 mod notifications;
 mod record_reads;
+mod revisions;
 mod storage;
 use proto::office::v1::*;
 
@@ -551,6 +552,12 @@ enum Command {
         oneshot::Sender<Result<Member, ConnectError>>,
     ),
     GetTask(String, String, oneshot::Sender<Result<Task, ConnectError>>),
+    GetProject(
+        String,
+        String,
+        oneshot::Sender<Result<Project, ConnectError>>,
+    ),
+    GetBoard(String, String, oneshot::Sender<Result<Board, ConnectError>>),
     ListRoles(
         String,
         oneshot::Sender<Result<ListRolesResponse, ConnectError>>,
@@ -1626,10 +1633,23 @@ impl WorkspaceActor {
         if !p.target_date.is_empty() && !valid_date(&p.target_date) {
             return Err(bad("target date must be YYYY-MM-DD"));
         }
+        p.revision = revisions::next_revision(
+            p.revision,
+            if p.id.is_empty() {
+                None
+            } else {
+                Some(
+                    self.state
+                        .projects
+                        .iter()
+                        .find(|v| v.id == p.id)
+                        .ok_or_else(|| bad("unknown project id"))?
+                        .revision,
+                )
+            },
+        )?;
         if p.id.is_empty() {
             p.id = id();
-        } else if !self.state.projects.iter().any(|v| v.id == p.id) {
-            return Err(bad("unknown project id"));
         }
         self.commit_actor(Edit::Project(p.clone()), &actor, "Project saved");
         if !self.state.boards.iter().any(|v| v.project_id == p.id) {
@@ -1638,6 +1658,7 @@ impl WorkspaceActor {
                     id: id(),
                     project_id: p.id.clone(),
                     name: "Main board".into(),
+                    revision: 1,
                     columns: DEFAULT_COLUMNS.iter().map(|v| (*v).into()).collect(),
                     ..Default::default()
                 }),
@@ -1671,6 +1692,7 @@ impl WorkspaceActor {
             }
         }
         if board.id.is_empty() {
+            board.revision = revisions::next_revision(board.revision, None)?;
             board.id = id();
         } else {
             let old = self
@@ -1679,6 +1701,7 @@ impl WorkspaceActor {
                 .iter()
                 .find(|v| v.id == board.id)
                 .ok_or_else(|| bad("unknown board id"))?;
+            board.revision = revisions::next_revision(board.revision, Some(old.revision))?;
             if old.project_id != board.project_id {
                 return Err(bad("board project cannot change"));
             }
@@ -1730,6 +1753,7 @@ impl WorkspaceActor {
             return Err(bad("unknown assignee"));
         }
         if task.id.is_empty() {
+            task.revision = revisions::next_revision(task.revision, None)?;
             if !task.source_message_id.is_empty() || task.source_message_revision != 0 {
                 return Err(bad("use CreateTaskFromMessage to link a source message"));
             }
@@ -1741,6 +1765,7 @@ impl WorkspaceActor {
                 .iter()
                 .find(|v| v.id == task.id)
                 .ok_or_else(|| bad("unknown task id"))?;
+            task.revision = revisions::next_revision(task.revision, Some(old.revision))?;
             if old.source_message_id != task.source_message_id
                 || old.source_message_revision != task.source_message_revision
             {
@@ -2586,6 +2611,18 @@ impl Actor for WorkspaceActor {
                     .and_then(|actor| self.get_task_as(&actor, &id));
                 let _ = tx.send(result);
             }
+            Command::GetProject(token, id, tx) => {
+                let result = self
+                    .user(&token)
+                    .and_then(|actor| self.get_project_as(&actor, &id));
+                let _ = tx.send(result);
+            }
+            Command::GetBoard(token, id, tx) => {
+                let result = self
+                    .user(&token)
+                    .and_then(|actor| self.get_board_as(&actor, &id));
+                let _ = tx.send(result);
+            }
             Command::ListAgentKeys(t, tx) => {
                 let _ = tx.send(self.list_agent_keys(&t));
             }
@@ -2669,8 +2706,9 @@ impl OfficePreviewService {
     }
     pub async fn open(path: impl AsRef<Path>) -> anyhow::Result<Self> {
         let path = path.as_ref().to_path_buf();
-        let (storage, loaded) =
+        let (storage, mut loaded) =
             tokio::task::spawn_blocking(move || storage::Storage::open(&path)).await??;
+        revisions::normalize_legacy_record_revisions(&mut loaded.events)?;
         let mut actor = WorkspaceActor::new();
         actor.state = State {
             settings: WorkspaceSettings {
@@ -2781,6 +2819,14 @@ impl OfficePreviewService {
     }
     pub async fn get_task(&self, token: &str, id: &str) -> Result<Task, ConnectError> {
         self.ask(|tx| Command::GetTask(token.into(), id.into(), tx))
+            .await
+    }
+    pub async fn get_project(&self, token: &str, id: &str) -> Result<Project, ConnectError> {
+        self.ask(|tx| Command::GetProject(token.into(), id.into(), tx))
+            .await
+    }
+    pub async fn get_board(&self, token: &str, id: &str) -> Result<Board, ConnectError> {
+        self.ask(|tx| Command::GetBoard(token.into(), id.into(), tx))
             .await
     }
     pub async fn list_roles(&self, token: &str) -> Result<ListRolesResponse, ConnectError> {
@@ -3061,6 +3107,30 @@ impl OfficeService for OfficePreviewService {
         let task = self.get_task(&token, &req.to_owned_message().id).await?;
         Response::ok(GetTaskResponse {
             task: Some(task).into(),
+            ..Default::default()
+        })
+    }
+    async fn get_project<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, GetProjectRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<GetProjectResponse> + Send + use<'a>> {
+        let token = bearer(&ctx)?;
+        let project = self.get_project(&token, &req.to_owned_message().id).await?;
+        Response::ok(GetProjectResponse {
+            project: Some(project).into(),
+            ..Default::default()
+        })
+    }
+    async fn get_board<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, GetBoardRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<GetBoardResponse> + Send + use<'a>> {
+        let token = bearer(&ctx)?;
+        let board = self.get_board(&token, &req.to_owned_message().id).await?;
+        Response::ok(GetBoardResponse {
+            board: Some(board).into(),
             ..Default::default()
         })
     }

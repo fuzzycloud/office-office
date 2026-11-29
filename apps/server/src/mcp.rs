@@ -195,14 +195,14 @@ fn tools() -> Vec<Tool> {
             schema(json!({"type":"object","properties":{"task_id":{"type":"string","minLength":1},"comment_id":{"type":"string","minLength":1},"expected_revision":{"type":"integer","minimum":1}},"required":["task_id", "comment_id", "expected_revision"],"additionalProperties":false}))).with_annotations(write.clone()),
         Tool::new(
             "office_save_task",
-            "Create or replace a project task. Provide an existing ID to update it; omit ID to create one. Requires project write permission.",
+            "Create or revision-check replace a project task. Omit ID and use revision=0 to create. To update, read the workspace first and supply the record's current revision and every field to keep. Conflicts require a fresh read, never a blind retry. Requires project write permission.",
             schema(json!({"type":"object","properties":{"id":{"type":"string"},"project_id":{"type":"string","minLength":1},"board_id":{"type":"string","minLength":1},"column":{"type":"string","minLength":1,"maxLength":80},"title":{"type":"string","minLength":1,"maxLength":200},"description":{"type":"string","maxLength":4000},"assignee_id":{"type":"string"},"priority":{"type":"string","enum":["low","medium","high","urgent"],"default":"medium"},"due_date":{"type":"string","pattern":"^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}},"required":["project_id","board_id","column","title"],"additionalProperties":false})),
         )
         .with_raw_output_schema(schema(json!({"type":"object","properties":{"task":{"type":"object"}},"required":["task"]})))
         .with_annotations(write.clone()),
         Tool::new(
             "office_save_board",
-            "Create or replace a project board. Provide an existing ID to update it; omit ID to create one. Requires project write permission.",
+            "Create or revision-check replace a project board. Omit ID and use revision=0 to create. To update, read the workspace first and supply the record's current revision and every field to keep. Conflicts require a fresh read, never a blind retry. Requires project write permission.",
             schema(json!({"type":"object","properties":{"id":{"type":"string"},"project_id":{"type":"string","minLength":1},"name":{"type":"string","minLength":1,"maxLength":120},"columns":{"type":"array","minItems":1,"maxItems":20,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":80}}},"required":["project_id","name","columns"],"additionalProperties":false})),
         )
         .with_raw_output_schema(schema(json!({"type":"object","properties":{"board":{"type":"object"}},"required":["board"]})))
@@ -267,10 +267,20 @@ fn tools() -> Vec<Tool> {
                     );
                 }
                 "office_save_task" => {
+                    properties.insert(
+                        "revision".into(),
+                        json!({"type":"integer","minimum":0,"maximum":4294967295_u64,"default":0}),
+                    );
                     properties.insert("source_message_id".into(), json!({"type":"string"}));
                     properties.insert(
                         "source_message_revision".into(),
                         json!({"type":"integer","minimum":0}),
+                    );
+                }
+                "office_save_board" => {
+                    properties.insert(
+                        "revision".into(),
+                        json!({"type":"integer","minimum":0,"maximum":4294967295_u64,"default":0}),
                     );
                 }
                 "office_get_report" => {
@@ -320,6 +330,17 @@ fn sources_arg(args: &JsonObject) -> Result<Vec<ReportSource>, String> {
             })
             .collect(),
         _ => Err("sources must be an array of at most 30 citations".into()),
+    }
+}
+
+fn project_record_error(error: connectrpc::ConnectError) -> CallToolResponse {
+    match error.code {
+        connectrpc::ErrorCode::Aborted => failure(
+            "Record changed or its revision is missing. Read the workspace, review changes and supply the current record revision before retrying.",
+        ),
+        _ => failure(
+            "Record could not be saved. Check project write permission, parent IDs and record fields.",
+        ),
     }
 }
 
@@ -883,6 +904,7 @@ impl ServerHandler for OfficeMcp {
             "office_save_task" => {
                 let parsed = (|| -> Result<Task, String> {
                     Ok(Task {
+                        revision: uint_arg(&args, "revision", 0)?,
                         id: string_arg(&args, "id")?,
                         project_id: string_arg(&args, "project_id")?,
                         board_id: string_arg(&args, "board_id")?,
@@ -908,9 +930,7 @@ impl ServerHandler for OfficeMcp {
                                 "Task response unavailable. Read the workspace before retrying.",
                             ),
                         },
-                        Err(_) => failure(
-                            "Task could not be saved. Check project write permission, board, column and task fields.",
-                        ),
+                        Err(error) => project_record_error(error),
                     },
                     Err(message) => failure(message),
                 }
@@ -1003,6 +1023,7 @@ impl ServerHandler for OfficeMcp {
             "office_save_board" => {
                 let parsed = (|| -> Result<Board, String> {
                     Ok(Board {
+                        revision: uint_arg(&args, "revision", 0)?,
                         id: string_arg(&args, "id")?,
                         project_id: string_arg(&args, "project_id")?,
                         name: string_arg(&args, "name")?,
@@ -1018,9 +1039,7 @@ impl ServerHandler for OfficeMcp {
                                 "Board response unavailable. Read the workspace before retrying.",
                             ),
                         },
-                        Err(_) => failure(
-                            "Board could not be saved. Check project write permission and board fields.",
-                        ),
+                        Err(error) => project_record_error(error),
                     },
                     Err(message) => failure(message),
                 }
@@ -1833,6 +1852,81 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn task_and_board_tools_preserve_observed_versions_and_reject_bad_or_stale_revisions() {
+        let app = app(Arc::new(OfficePreviewService::new()));
+        let (admin, secret, _) = key(&app, "member").await;
+        let workspace = rpc(&app, "GetWorkspace", Some(&admin), json!({})).await;
+        let task = &workspace["tasks"][0];
+        let board = workspace["boards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|board| board["id"] == task["boardId"])
+            .unwrap();
+        let cases = [
+            (
+                "office_save_task",
+                "task",
+                json!({
+                    "id":task["id"], "revision":task["revision"],
+                    "project_id":task["projectId"], "board_id":task["boardId"],
+                    "column":task["column"], "title":"Sample MCP revision update",
+                    "priority":task["priority"], "assignee_id":task["assigneeId"].as_str().unwrap_or(""),
+                    "description":task["description"].as_str().unwrap_or(""), "due_date":task["dueDate"].as_str().unwrap_or(""),
+                    "source_message_id":task["sourceMessageId"].as_str().unwrap_or(""),
+                    "source_message_revision":task["sourceMessageRevision"].as_u64().unwrap_or(0)
+                }),
+            ),
+            (
+                "office_save_board",
+                "board",
+                json!({
+                    "id":board["id"], "revision":board["revision"],
+                    "project_id":board["projectId"], "name":"Sample MCP versioned board", "columns":board["columns"]
+                }),
+            ),
+        ];
+        for (tool, field, args) in cases {
+            let saved = tool_ok(&app, &secret, tool, args.clone()).await;
+            assert_eq!(
+                saved[field]["revision"].as_u64().unwrap(),
+                args["revision"].as_u64().unwrap() + 1
+            );
+            let before = rpc(&app, "GetWorkspace", Some(&admin), json!({})).await;
+            for revision in [
+                None,
+                Some(json!(0)),
+                Some(args["revision"].clone()),
+                Some(json!(-1)),
+                Some(json!(4294967296_u64)),
+                Some(json!("1")),
+            ] {
+                let mut rejected_args = args.clone();
+                if let Some(revision) = revision {
+                    rejected_args["revision"] = revision;
+                } else {
+                    rejected_args.as_object_mut().unwrap().remove("revision");
+                }
+                let (_, rejected) = mcp(
+                    &app,
+                    Some(&secret),
+                    None,
+                    json!({
+                        "jsonrpc":"2.0", "id":1, "method":"tools/call",
+                        "params":{"name":tool,"arguments":rejected_args}
+                    }),
+                )
+                .await;
+                assert_eq!(rejected["result"]["isError"], true, "{rejected}");
+            }
+            assert_eq!(
+                rpc(&app, "GetWorkspace", Some(&admin), json!({})).await,
+                before
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn lists_reads_checks_role_and_revocation() {
         let app = app(Arc::new(OfficePreviewService::new()));
         let (admin, secret, key_id) = key(&app, "viewer").await;
@@ -2096,7 +2190,7 @@ mod tests {
         let retry = tool_ok(&app,raw_key,"office_create_task_from_message",json!({"message_id":message_id,"expected_revision":1,"task":{"project_id":project_id,"board_id":board["id"],"column":board["columns"][0],"title":"Investigate brief","priority":"medium","assignee_id":sender_id}})).await;
         assert_eq!(retry["task"]["id"], converted["task"]["id"]);
         let task = &converted["task"];
-        let saved = tool_ok(&app,&sender,"office_save_task",json!({"id":task["id"],"project_id":task["projectId"],"board_id":task["boardId"],"column":task["column"],"title":"Investigate revised brief","priority":"medium","assignee_id":sender_id,"source_message_id":task["sourceMessageId"],"source_message_revision":task["sourceMessageRevision"]})).await;
+        let saved = tool_ok(&app,&sender,"office_save_task",json!({"id":task["id"],"revision":task["revision"],"project_id":task["projectId"],"board_id":task["boardId"],"column":task["column"],"title":"Investigate revised brief","priority":"medium","assignee_id":sender_id,"source_message_id":task["sourceMessageId"],"source_message_revision":task["sourceMessageRevision"]})).await;
         assert_eq!(saved["task"]["sourceMessageId"], *message_id);
         let comment = tool_ok(
             &app,
