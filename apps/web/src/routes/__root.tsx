@@ -6,19 +6,10 @@ import {
 } from "@tanstack/react-router";
 import App from "../App";
 import type { RouterContext } from "../route-context";
+import { sections } from "../workspace/navigation";
 
-const sectionPaths = new Set([
-	"/",
-	"/team",
-	"/notifications",
-	"/customers",
-	"/projects",
-	"/reports",
-	"/files",
-	"/roles",
-	"/social",
-	"/settings",
-]);
+const sectionPaths = new Set<string>(sections.map((section) => section.path));
+
 function RootPage() {
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,

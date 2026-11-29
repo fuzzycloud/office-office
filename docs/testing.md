@@ -59,6 +59,16 @@ are regression checks, not a comprehensive contrast or assistive-technology audi
 Existing conflict, receipt-retry, session-boundary and Files keyboard tests remain
 part of the full suite.
 
+`tests/e2e/shell.spec.ts` covers native active navigation and desktop geometry,
+keyboard use of the mobile sheet, command search and actual customer creation,
+editable/IME/modal shortcut guards, viewer read/write distinctions, 44px touch
+width/height and reading-position preservation across command dismissal. Exact
+report revision/source restoration is checked through navigation, Back and reload.
+Existing navigation tests use native links;
+their authentication, cache refresh, draft and receipt assertions remain in place.
+Visual references include the full shell, command menu and mobile navigation sheet
+alongside existing module scenarios.
+
 ## Engine and storage tests
 
 ```sh

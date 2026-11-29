@@ -4,7 +4,7 @@ The UI uses TanStack Router for browser navigation and TanStack Query for the sh
 
 | Section | URL |
 | --- | --- |
-| Overview | `/` |
+| Home | `/` |
 | Team | `/team` |
 | Notifications and activity | `/notifications` |
 | Customers | `/customers` |
@@ -22,3 +22,39 @@ Entering a section revalidates workspace data in the existing QueryClient; secti
 The Rust static-file service serves the UI entry point with HTTP 200 for section URLs, allowing direct links and reloads behind the standard container server. API and MCP routing remain explicit server routes. Operators using another static host must configure equivalent SPA fallback behavior.
 
 The router uses [TanStack file-based routes](https://tanstack.com/router/latest/docs/routing/file-based-routing) in `apps/web/src/routes`. The Vite router plugin runs before React and generates `routeTree.gen.ts`; do not edit that file. Shared cache revalidation lives in `route-context.ts`. Keep generated route changes with their source route changes so a fresh typecheck works before Vite runs.
+
+## Workspace shell and commands
+
+The authenticated `workspace/WorkspaceShell.tsx` renders a 224px sidebar and a
+48px section header. At 720px and below, a real navigation button opens a labelled
+native dialog sheet with keyboard containment, Escape dismissal and focus return.
+Native section links expose their URLs and active section. Settings stays at the
+foot; Roles & permissions remains at `/roles` and is linked from Settings.
+`workspace/navigation.ts` supplies the shared typed section descriptors used by
+App, the shell and root route recognition.
+
+The command button and `Mod+K` open **Workspace commands**. Search matches the
+provided navigation/actions only; it is not a global record search. Arrow keys
+and Enter select commands. The shortcut ignores editable controls, IME composition
+and an already open modal. App supplies authorized sections and supported create
+callbacks; the command menu performs no RPCs and owns no permission policy.
+Viewers retain Team read access and omit business/admin create actions. Global
+quick creation supports members, customers, projects and queue posts only where
+the existing permission and connection prerequisites are met. Task/report creation
+retains its existing contextual flow.
+
+The shell keeps the active module mounted while transient overlays open. Closing
+them preserves its filters, selected record and scroll. Activating the current
+section link retains its validated source search/hash and suppresses scroll reset.
+Choosing the already active section from commands also keeps that source context.
+Other section links clear unrelated source selectors; browser Back/reload restores
+existing source URLs, including exact report revisions. Existing section filters
+that live only in component state are not yet serialized across reload or arbitrary
+cross-section navigation; their full URL migration belongs to the corresponding
+screen issues. No second data cache or draft registry is introduced by the shell.
+
+Samples remain explicitly marked **Sample workspace**. Persistence/connector
+explanations live in relevant settings/status content rather than a global banner
+on every screen. Session recovery, private-cache invalidation and write ownership
+remain in App; shell and command state unmount when the authenticated workspace
+leaves the tree.

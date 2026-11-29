@@ -142,7 +142,7 @@ test("Files UI sends authenticated bytes, downloads and deletes; route revisits 
 	const download = await downloading;
 	expect(download.suggestedFilename()).toBe("research.txt");
 	expect(await readFile((await download.path()) || "", "utf8")).toBe(content);
-	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("link", { name: "Settings", exact: true }).click();
 	const requestsBeforeReturn = listRequests;
 	files.push({
 		id: "external-file",
@@ -176,7 +176,7 @@ test("Files UI sends authenticated bytes, downloads and deletes; route revisits 
 		.getByLabel("Password", { exact: true })
 		.fill("files-viewer-password-123");
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
-	await page.getByRole("button", { name: "Files", exact: true }).click();
+	await page.getByRole("link", { name: "Files", exact: true }).click();
 	await expect(
 		page.getByText("Added while away.pdf", { exact: true }),
 	).toBeVisible();

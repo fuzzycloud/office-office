@@ -32,10 +32,10 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		.getByRole("button", { name: "Create workspace", exact: true })
 		.click();
 	await expect(
-		page.getByText(/Sample starter data loaded/).first(),
+		page.getByText("Sample workspace", { exact: true }),
 	).toBeVisible();
 
-	await page.getByRole("button", { name: "Team", exact: true }).click();
+	await page.getByRole("link", { name: "Team", exact: true }).click();
 	await page.getByRole("button", { name: /Add member/ }).click();
 	let dialog = page.getByRole("dialog");
 	await dialog.getByLabel("Name", { exact: true }).fill("Preview Viewer");
@@ -75,12 +75,15 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 	await expect(
 		page.getByText("Preview AI analyst", { exact: true }),
 	).toBeVisible();
-	await page.getByRole("button", { name: "Roles & permissions" }).click();
+	await page.getByRole("link", { name: "Settings", exact: true }).click();
+	await page
+		.getByRole("link", { name: "Roles & permissions", exact: true })
+		.click();
 	await expect(
 		page.getByRole("heading", { name: "Roles & permissions", level: 1 }),
 	).toBeVisible();
 	await expect(page.getByText("Manager", { exact: true })).toBeVisible();
-	await page.getByRole("button", { name: "Customers", exact: true }).click();
+	await page.getByRole("link", { name: "Customers", exact: true }).click();
 
 	await page.getByRole("button", { name: /Add customer/ }).click();
 	dialog = page.getByRole("dialog");
@@ -101,8 +104,8 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		page.getByText("Example Browser Studio", { exact: true }),
 	).toBeVisible();
 
-	await page.getByRole("button", { name: /^Projects/ }).click();
-	await page.getByRole("button", { name: /New project/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
+	await page.getByRole("button", { name: "Add project", exact: true }).click();
 	dialog = page.getByRole("dialog");
 	await dialog
 		.getByLabel("Project name", { exact: true })
@@ -220,7 +223,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		page.getByRole("tab", { name: /Launch follow-up/ }),
 	).toBeVisible();
 
-	await page.getByRole("button", { name: "Reports", exact: true }).click();
+	await page.getByRole("link", { name: "Reports", exact: true }).click();
 	await page.getByRole("button", { name: /New report/ }).click();
 	const reportEditor = page.getByRole("form", {
 		name: "Report editor",
@@ -333,7 +336,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 	).toBeVisible();
 	await page.getByLabel("Search reports", { exact: true }).fill("");
 
-	await page.getByRole("button", { name: "Social queue", exact: true }).click();
+	await page.getByRole("link", { name: "Social queue", exact: true }).click();
 	await page.getByRole("button", { name: /Compose post/ }).click();
 	dialog = page.getByRole("dialog");
 	await dialog
@@ -350,7 +353,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		}),
 	).toBeVisible();
 
-	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("link", { name: "Settings", exact: true }).click();
 	await expect(
 		page.getByLabel("Color theme", { exact: true }).locator("option"),
 	).toHaveCount(35);
@@ -403,14 +406,14 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		.getByLabel("Password", { exact: true })
 		.fill("demo-viewer-only-123");
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
-	await page.getByRole("button", { name: "Customers", exact: true }).click();
+	await page.getByRole("link", { name: "Customers", exact: true }).click();
 	await expect(
 		page.getByText("Example Browser Studio", { exact: true }),
 	).toBeVisible();
 	await expect(page.getByRole("button", { name: /Add customer/ })).toHaveCount(
 		0,
 	);
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page.getByRole("button", { name: /Browser launch preview/ }).click();
 	await page
 		.getByRole("button", {
@@ -432,7 +435,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		.getByRole("button", { name: "Close task details", exact: true })
 		.first()
 		.click();
-	await page.getByRole("button", { name: "Reports", exact: true }).click();
+	await page.getByRole("link", { name: "Reports", exact: true }).click();
 	await expect(page.getByRole("button", { name: /New report/ })).toHaveCount(0);
 	await page
 		.getByRole("button", { name: /Browser competitor review.*2026-W42/ })
@@ -479,8 +482,10 @@ test("registration without starter data creates an empty durable office", async 
 	await page
 		.getByRole("button", { name: "Create workspace", exact: true })
 		.click();
-	await expect(page.getByRole("button", { name: /^Projects/ })).toBeVisible();
-	await expect(page.getByText(/Sample starter data loaded/)).toHaveCount(0);
+	await expect(page.getByRole("link", { name: /^Projects/ })).toBeVisible();
+	await expect(page.getByText("Sample workspace", { exact: true })).toHaveCount(
+		0,
+	);
 	const response = await browserRpc(page, office.url, "GetWorkspace");
 	expect(response.ok()).toBeTruthy();
 	const workspace = await response.json();
@@ -504,7 +509,7 @@ test("registration without starter data creates an empty durable office", async 
 	const reports = await browserRpc(page, office.url, "ListReports");
 	expect(reports.ok()).toBeTruthy();
 	expect((await reports.json()).reports ?? []).toEqual([]);
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await expect(page.getByRole("button", { name: /^Open task:/ })).toHaveCount(
 		0,
 	);

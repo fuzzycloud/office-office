@@ -7,7 +7,7 @@ async function openReports(page: Page, url: string, token: string) {
 		token,
 	);
 	await page.goto(url);
-	await page.getByRole("button", { name: "Reports", exact: true }).click();
+	await page.getByRole("link", { name: "Reports", exact: true }).click();
 }
 
 test("research creation, editing and recurring editions retain sources and render HTML safely", async ({
@@ -222,7 +222,10 @@ test("viewer cannot edit reports and a role change grants report writing immedia
 		})
 	).json();
 	await openReports(page, office.url, viewer.token);
-	await page.getByRole("button", { name: "Roles & permissions" }).click();
+	await page.getByRole("link", { name: "Settings", exact: true }).click();
+	await page
+		.getByRole("link", { name: "Roles & permissions", exact: true })
+		.click();
 	const viewerRole = page
 		.getByRole("table", { name: "Permissions assigned to each fixed role" })
 		.getByRole("row")
@@ -233,7 +236,7 @@ test("viewer cannot edit reports and a role change grants report writing immedia
 	await expect(
 		viewerRole.getByText("reports:write", { exact: true }),
 	).toHaveCount(0);
-	await page.getByRole("button", { name: "Reports", exact: true }).click();
+	await page.getByRole("link", { name: "Reports", exact: true }).click();
 	await page.getByRole("button", { name: new RegExp(report.title) }).click();
 	await expect(
 		page.getByRole("heading", { name: report.title, exact: true, level: 3 }),
@@ -262,11 +265,11 @@ test("viewer cannot edit reports and a role change grants report writing immedia
 		).ok(),
 	).toBeTruthy();
 	await page.reload();
-	await expect(page.getByRole("button", { name: /^Projects/ })).toBeVisible();
+	await expect(page.getByRole("link", { name: /^Projects/ })).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Reports", exact: true }),
+		page.getByRole("link", { name: "Reports", exact: true }),
 	).toBeVisible();
-	await page.getByRole("button", { name: "Reports", exact: true }).click();
+	await page.getByRole("link", { name: "Reports", exact: true }).click();
 	await expect(page.getByRole("button", { name: /New report/ })).toBeVisible();
 	const allowed = await office.rpc(
 		"SaveReport",

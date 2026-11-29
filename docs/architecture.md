@@ -25,8 +25,8 @@ The planned [workspace experience specification](ux/workspace.md) inventories ev
 `Tabs`/`TabPanel`, `Button`, labelled `Field` and shared feedback components.
 Record editors use these primitives; Files and Social share tabs. Existing
 `ActionIcon` and `MemberAvatar` remain the icon/avatar boundary. DaisyUI semantic
-classes remain the base for inputs, tables/lists, badges and the navigation
-drawer; page-specific workflow migrations are tracked separately.
+classes remain the base for inputs, tables/lists and badges; page-specific
+workflow migrations are tracked separately.
 
 Dialogs keep focus inside, restore the opener and block cancellation while a
 write or staged picture operation is pending. Buttons retain their label while
@@ -43,6 +43,14 @@ the document theme. Coarse pointers receive a 44px minimum control height and
 reduced-motion preferences disable decorative transitions. All 35 theme options
 remain available. The planned workspace spec still governs the remaining screen
 rework; these foundations do not claim that its layout migration is complete.
+
+The authenticated workspace shell lives in `apps/web/src/workspace/`. Typed
+section descriptors are shared with root route recognition. `WorkspaceShell`
+owns presentation and transient navigation/command dialogs; App supplies allowed
+sections/actions and retains session, query-cache and RPC-write ownership. Native
+links preserve existing source selection; the command menu searches commands
+only. The mobile navigation sheet uses the shared native Dialog rather than a
+checkbox-controlled sidebar. See [navigation and state boundaries](navigation.md#workspace-shell-and-commands).
 
 ## Durable default
 

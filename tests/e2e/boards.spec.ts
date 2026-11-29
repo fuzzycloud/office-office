@@ -8,7 +8,7 @@ async function openBoard(page: Page, url: string, token: string) {
 			sessionStorage.setItem("office-office-session", value);
 	}, token);
 	await page.goto(url);
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page.getByRole("button", { name: /Sample launch/ }).click();
 	await expect(
 		page.getByRole("button", { name: `Open task: ${taskTitle}`, exact: true }),
@@ -109,7 +109,7 @@ test("sample board counts, search, owner and priority filters; drag and accessib
 		})
 		.toBe("In progress");
 	await page.reload();
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page.getByRole("button", { name: /Sample launch/ }).click();
 	await expect(
 		page
@@ -185,7 +185,7 @@ test("comments create, edit and soft-delete with durable counts and linked resea
 		.first()
 		.click();
 	await page.reload();
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page.getByRole("button", { name: /Sample launch/ }).click();
 	await expect(
 		page.getByRole("button", { name: `Open task: ${taskTitle}`, exact: true }),
@@ -411,7 +411,7 @@ test("task edits retain their board and custom properties across project switche
 			.getByRole("button", { name: `Open task: ${taskTitle}`, exact: true }),
 	).toBeVisible();
 	await page.reload();
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page
 		.getByRole("button", { name: `Open task: ${taskTitle}`, exact: true })
 		.click();
@@ -539,7 +539,7 @@ test("member authors can edit their discussion while peers cannot edit or delete
 		.getByLabel("Password", { exact: true })
 		.fill("member-password-123");
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
-	await page.getByRole("button", { name: /^Projects/ }).click();
+	await page.getByRole("link", { name: /^Projects/ }).click();
 	await page
 		.getByRole("button", { name: `Open task: ${taskTitle}`, exact: true })
 		.click();

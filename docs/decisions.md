@@ -108,3 +108,12 @@ claim about the ecosystem.
 **Placement**: `apps/web/src/ui/` contains Dialog, Menu, Tabs, Button, Field and feedback components. Shared font/geometry/theme tokens remain in `styles.css`; existing icons and avatars are reused.
 **Constraints applied**: Keep React, all 35 themes, actual RPC data/receipts, draft and session safety, one-time secrets and existing revision-conflict behavior. Bundle the already pinned Noto Sans locally. Use real-server browser regressions, including held write responses, and a coarse-pointer check rather than markup-only assertions.
 **Deferred**: Shell/navigation and each screen's layout/workflow migration remain #15–#21. Existing DaisyUI tables, badges and drawer styles remain the semantic foundation; no second component framework or automatic stale-write retry is added. Final cross-screen and accessibility acceptance remains #27.
+
+
+## Workspace shell ownership — 2026-11-29
+
+**Decision**: Extract a compact shell and command menu while keeping session recovery, permission-derived actions, the shared query cache and all RPC writes in App.
+**Context**: The previous shell duplicated page identities and persistence banners, used button navigation and a checkbox/label mobile drawer, and had no discoverable command menu.
+**Placement**: `apps/web/src/workspace/` owns typed section descriptors, presentational shell, command search and scoped styles. Root route recognition shares the section catalog; Settings links to the existing Roles URL.
+**Constraints applied**: Keep every route, all role read capabilities, native links, validated source selectors and exact report revisions. Dialog overlays retain mounted module state and guard typing/IME shortcuts. Commands expose only existing authorized create callbacks; no record-global search or contextual task/report creation is invented.
+**Deferred**: Full module filter URL serialization and screen layouts remain #16–#21. The shell preserves existing source/history and within-module context without adding a second private data cache or storing drafts in a registry. Cross-screen acceptance remains #27.

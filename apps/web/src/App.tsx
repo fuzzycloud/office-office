@@ -10,7 +10,7 @@ import {
 	useState,
 } from "react";
 import * as v from "valibot";
-import ActionIcon, { type ActionIconName } from "./ActionIcon";
+import ActionIcon from "./ActionIcon";
 import {
 	type Board,
 	bootstrapAdmin,
@@ -51,35 +51,16 @@ import TaskDetails from "./TaskDetails";
 import { Button, Field } from "./ui/controls";
 import { Dialog } from "./ui/Dialog";
 import { Empty, Loading, Notice, Toast } from "./ui/feedback";
-import { Menu } from "./ui/Menu";
 import { TabPanel, Tabs } from "./ui/Tabs";
+import type { CommandItem } from "./workspace/CommandMenu";
+import {
+	type SectionId as Page,
+	pagePaths,
+	pathPages,
+	sections,
+} from "./workspace/navigation";
+import { WorkspaceShell } from "./workspace/WorkspaceShell";
 
-type Page =
-	| "overview"
-	| "notifications"
-	| "team"
-	| "customers"
-	| "projects"
-	| "files"
-	| "reports"
-	| "roles"
-	| "social"
-	| "settings";
-const pagePaths = {
-	overview: "/",
-	team: "/team",
-	notifications: "/notifications",
-	customers: "/customers",
-	projects: "/projects",
-	files: "/files",
-	reports: "/reports",
-	roles: "/roles",
-	social: "/social",
-	settings: "/settings",
-} as const satisfies Record<Page, string>;
-const pathPages = Object.fromEntries(
-	Object.entries(pagePaths).map(([page, path]) => [path, page]),
-) as Record<string, Page>;
 type RecordDraft = {
 	id: string;
 	name: string;
@@ -110,18 +91,6 @@ type SaveInput =
 	| { kind: "project"; value: Project }
 	| { kind: "post"; value: ScheduledPost }
 	| { kind: "settings"; value: Workspace["settings"] };
-const nav: { id: Page; label: string; icon: ActionIconName }[] = [
-	{ id: "overview", label: "Overview", icon: "dashboard" },
-	{ id: "notifications", label: "Notifications", icon: "bell" },
-	{ id: "team", label: "Team", icon: "users" },
-	{ id: "customers", label: "Customers", icon: "contact" },
-	{ id: "projects", label: "Projects", icon: "folderKanban" },
-	{ id: "files", label: "Files", icon: "files" },
-	{ id: "reports", label: "Reports", icon: "chart" },
-	{ id: "roles", label: "Roles & permissions", icon: "shield" },
-	{ id: "social", label: "Social queue", icon: "calendarClock" },
-	{ id: "settings", label: "Settings", icon: "settings" },
-];
 const themes = [
 	"light",
 	"dark",
@@ -161,18 +130,6 @@ const themes = [
 ];
 const tokenKey = "office-office-session";
 const initialTheme = localStorage.getItem("office-office-theme") || "light";
-const title: Record<Page, string> = {
-	overview: "Your office, at a glance",
-	team: "Team",
-	notifications: "Notifications",
-	customers: "Customers",
-	projects: "Projects",
-	files: "Files",
-	reports: "Reports",
-	roles: "Roles & permissions",
-	social: "Social queue",
-	settings: "Settings",
-};
 const dateText = (value?: string) => {
 	if (!value) return "No date";
 	const date = new Date(value + (value.length === 10 ? "T12:00:00" : ""));
@@ -226,7 +183,6 @@ export default function App() {
 	const [recoveryError, setRecoveryError] = useState("");
 	const [recoveryAttempt, setRecoveryAttempt] = useState(0);
 	const [signOutError, setSignOutError] = useState("");
-	const [navigationOpen, setNavigationOpen] = useState(false);
 	const [theme, setTheme] = useState(initialTheme);
 	const [dialog, setDialog] = useState<
 		null | "member" | "customer" | "project" | "post"
@@ -353,9 +309,8 @@ export default function App() {
 		(area === "team" && me?.role === "admin") ||
 		!!data?.permissions.includes(`${area}:read`);
 	const navigate = (next: Page) => {
-		if (canView(next)) {
+		if (canView(next) && next !== page) {
 			void routerNavigate({ to: pagePaths[next] });
-			setNavigationOpen(false);
 		}
 	};
 	useEffect(() => {
@@ -380,7 +335,6 @@ export default function App() {
 			);
 			return;
 		}
-		setNavigationOpen(false);
 		setSessionToken("");
 		setSessionNotice("");
 		void routerNavigate({ to: "/" });
@@ -518,7 +472,6 @@ export default function App() {
 			(x) => x.status === "queued" || x.status === "needs_review",
 		).length,
 	};
-	const heading = title[page];
 	const saveRecord = (kind: NonNullable<typeof dialog>, draft: RecordDraft) => {
 		if (kind === "member")
 			mutation.mutate({
@@ -578,319 +531,199 @@ export default function App() {
 				},
 			});
 	};
+	const primaryAction =
+		page === "team" && canManageTeam ? (
+			<Button className="btn-primary btn-sm" onClick={() => edit("member")}>
+				<ActionIcon name="plus" />
+				Add member
+			</Button>
+		) : page === "customers" && canWrite("customers") ? (
+			<Button className="btn-primary btn-sm" onClick={() => edit("customer")}>
+				<ActionIcon name="plus" />
+				Add customer
+			</Button>
+		) : page === "projects" && canWrite("projects") ? (
+			<Button className="btn-primary btn-sm" onClick={() => edit("project")}>
+				<ActionIcon name="plus" />
+				Add project
+			</Button>
+		) : page === "social" &&
+			canWrite("social") &&
+			data.connections.length > 0 ? (
+			<Button className="btn-primary btn-sm" onClick={() => edit("post")}>
+				<ActionIcon name="plus" />
+				Compose post
+			</Button>
+		) : undefined;
+	const allowedSections = sections.filter((section) => canView(section.id));
+	const commands: CommandItem[] = allowedSections.map((section) => ({
+		id: `navigate-${section.id}`,
+		label: `Go to ${section.label}`,
+		onSelect: () => navigate(section.id),
+	}));
+	const createCommands: Array<{
+		id: NonNullable<typeof dialog>;
+		section: Page;
+		label: string;
+		allowed: boolean;
+	}> = [
+		{
+			id: "member",
+			section: "team",
+			label: "Add member",
+			allowed: canManageTeam,
+		},
+		{
+			id: "customer",
+			section: "customers",
+			label: "Add customer",
+			allowed: canWrite("customers"),
+		},
+		{
+			id: "project",
+			section: "projects",
+			label: "Add project",
+			allowed: canWrite("projects"),
+		},
+		{
+			id: "post",
+			section: "social",
+			label: "Compose post",
+			allowed: canWrite("social") && data.connections.length > 0,
+		},
+	];
+	for (const command of createCommands) {
+		if (command.allowed)
+			commands.push({
+				id: `create-${command.id}`,
+				label: command.label,
+				onSelect: () => {
+					navigate(command.section);
+					edit(command.id);
+				},
+			});
+	}
 	return (
-		<div
-			className="min-h-screen bg-base-200 text-base-content"
-			data-theme={theme}
-		>
-			<div className="drawer lg:drawer-open min-h-screen">
-				<input
-					id="office-drawer"
-					type="checkbox"
-					className="drawer-toggle"
-					checked={navigationOpen}
-					onChange={(event) => setNavigationOpen(event.target.checked)}
-				/>
-				<div className="drawer-content flex min-h-screen flex-col">
-					<header className="navbar sticky top-0 z-20 min-h-16 border-b border-base-300 bg-base-100/95 px-4 backdrop-blur sm:px-7">
-						<div className="flex-none lg:hidden">
-							<label
-								htmlFor="office-drawer"
-								className="btn btn-square btn-ghost"
-								aria-label="Open navigation"
-							>
-								<ActionIcon name="menu" />
-							</label>
-						</div>
-						<div className="flex-1">
-							<div className="breadcrumbs text-sm">
-								<ul>
-									<li>Office</li>
-									<li aria-current="page">{heading}</li>
-								</ul>
-							</div>
-						</div>
-						<div className="flex-none gap-2">
-							<NotificationBell workspace={data} />
-							<div className="badge badge-success badge-outline gap-1">
-								<ActionIcon name="status" size={10} />{" "}
-								{data.demoMode ? "Sample data" : "Office data"} ·{" "}
-								{data.persistentStorage ? "SQLite saved" : "In-memory"}
-							</div>
-							<Menu
-								label="Account menu"
-								triggerClassName="btn btn-ghost btn-circle"
-								trigger={
-									<MemberAvatar
-										name={me.name}
-										avatarUrl={me.avatarUrl}
-										avatarFileId={me.avatarFileId}
-										className="size-9"
-									/>
-								}
-								items={[
-									{
-										id: "settings",
-										label: "Settings",
-										onSelect: () => navigate("settings"),
-									},
-									{ id: "sign-out", label: "Sign out", onSelect: signOut },
-								]}
-							/>
-						</div>
-					</header>
-					<main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-7 lg:p-9">
-						{signOutError && (
-							<div role="alert" className="alert alert-error mb-4">
-								{signOutError}
-							</div>
-						)}
-						<div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-							<div>
-								<p className="text-sm font-medium text-primary">
-									{data.settings.workspaceName}
-								</p>
-								<h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
-									{heading}
-								</h1>
-								<p className="mt-2 max-w-2xl text-base-content/70">
-									A clear place for the people, customers, and work moving
-									through your office.
-								</p>
-							</div>
-							{page !== "settings" && (
-								<div className="hidden items-center gap-2 rounded-box border border-base-300 bg-base-100 px-3 py-2 text-sm sm:flex">
-									<MemberAvatar
-										name={me.name}
-										avatarUrl={me.avatarUrl}
-										avatarFileId={me.avatarFileId}
-										className="size-8"
-									/>
-									<span>
-										<b className="block">{me.name}</b>
-										<span className="text-base-content/60">{me.jobTitle}</span>
-									</span>
-								</div>
-							)}
-						</div>
-						<div
-							className={`alert mb-6 border text-sm shadow-sm ${data.demoMode ? "border-warning/20 bg-warning/10" : "border-info/20 bg-info/10"}`}
-						>
-							<ActionIcon name="info" />
-							{data.demoMode ? (
-								<span>
-									<b>Sample starter data loaded.</b>{" "}
-									{data.persistentStorage
-										? "Sample records are saved in SQLite and survive restarts."
-										: "Sample records and changes reset when the server restarts."}{" "}
-									No posts or invitations are sent.
-								</span>
-							) : (
-								<span>
-									<b>
-										{data.persistentStorage
-											? "Saved in SQLite."
-											: "In-memory workspace."}
-									</b>{" "}
-									{data.persistentStorage
-										? "Workspace records persist across restarts."
-										: "Workspace records reset when the server restarts."}{" "}
-									External connectors and social posting are not available yet.
-								</span>
-							)}
-						</div>
-						{me.role === "viewer" && (
-							<div className="alert mb-6 border border-info/20 bg-info/10 text-sm">
-								<ActionIcon name="info" />
-								<span>
-									You can read workspace records and manage your own
-									notifications. Your administrator manages other workspace
-									changes.
-								</span>
-							</div>
-						)}
-						{mutation.isError && (
-							<div role="alert" className="alert alert-error mb-5">
-								{mutation.error.message}
-							</div>
-						)}
-						{page === "overview" && (
-							<Overview
-								data={data}
-								counts={counts}
-								navigate={navigate}
-								canView={canView}
-							/>
-						)}
-						{page === "team" && (
-							<Team
-								members={data.members}
-								canEdit={canManageTeam}
-								onEdit={(person) => edit("member", person)}
-								onAdd={() => edit("member")}
-							/>
-						)}
-						{page === "roles" && <RolesPage />}
-						{page === "notifications" && <Notifications workspace={data} />}
-						{page === "files" && <Files workspace={data} />}
-						{page === "customers" && (
-							<Customers
-								items={data.customers}
-								canEdit={canWrite("customers")}
-								onEdit={(item) => edit("customer", item)}
-								onAdd={() => edit("customer")}
-							/>
-						)}
-						{page === "projects" && (
-							<Projects
-								items={data.projects}
-								boards={data.boards}
-								tasks={data.tasks}
-								customers={data.customers}
-								members={data.members}
-								currentUser={me}
-								canEdit={canWrite("projects")}
-								canReadReports={canView("reports")}
-								currentUserId={me.id}
-								onSaveBoard={async (board) => {
-									await saveBoard(board);
-									await queryClient.invalidateQueries({
-										queryKey: ["workspace"],
-									});
-								}}
-								onSaveTask={async (task) => {
-									await saveTask(task);
-									await queryClient.invalidateQueries({
-										queryKey: ["workspace"],
-									});
-								}}
-								onEdit={(item) => edit("project", item)}
-								onAdd={() => edit("project")}
-							/>
-						)}
-						{page === "social" && (
-							<Social
-								items={data.posts}
-								connections={data.connections}
-								demoMode={data.demoMode}
-								persistentStorage={data.persistentStorage}
-								canEdit={canWrite("social")}
-								onEdit={(item) => edit("post", item)}
-								onAdd={() => edit("post")}
-							/>
-						)}
-						{page === "reports" && (
-							<Reports
-								canEdit={canWrite("reports")}
-								currentUser={me}
-								members={data.members}
-								projects={data.projects}
-								tasks={data.tasks}
-							/>
-						)}
-						{page === "settings" && (
-							<Settings
-								data={data}
-								members={data.members}
-								demoMode={data.demoMode}
-								persistentStorage={data.persistentStorage}
-								canManage={canManageTeam}
-								theme={theme}
-								onTheme={updateTheme}
-								onSave={(value) => mutation.mutate({ kind: "settings", value })}
-								onSaveProfile={async (bio, avatarUrl, avatarFileId) => {
-									await saveProfile(bio, avatarUrl, avatarFileId);
-									await queryClient.invalidateQueries({
-										queryKey: ["workspace"],
-									});
-								}}
-								onSecret={(secret, token) => {
-									if (
-										token &&
-										token === sessionToken &&
-										token === sessionStorage.getItem(tokenKey)
-									) {
-										setSecretToReveal(secret);
-									}
-								}}
-							/>
-						)}
-					</main>
-					<footer className="border-t border-base-300 px-5 py-4 text-center text-sm text-base-content/50">
-						Office Office · A shared workspace for good work
-					</footer>
-				</div>
-				<div className="drawer-side z-30">
-					<label
-						htmlFor="office-drawer"
-						aria-label="Close navigation"
-						className="drawer-overlay"
+		<div data-theme={theme}>
+			<WorkspaceShell
+				current={page}
+				sections={allowedSections}
+				workspaceName={data.settings.workspaceName}
+				sample={data.demoMode}
+				member={me}
+				commands={commands}
+				notifications={<NotificationBell workspace={data} />}
+				primaryAction={primaryAction}
+				onSettings={() => navigate("settings")}
+				onSignOut={signOut}
+			>
+				{signOutError && <Notice className="mb-4">{signOutError}</Notice>}
+				{mutation.isError && !dialog && (
+					<Notice className="mb-4">{mutation.error.message}</Notice>
+				)}
+
+				{page === "overview" && (
+					<Overview
+						data={data}
+						counts={counts}
+						navigate={navigate}
+						canView={canView}
 					/>
-					<aside className="flex min-h-full w-72 flex-col border-r border-base-300 bg-base-100 p-4">
-						<Link
-							to="/"
-							onClick={() => setNavigationOpen(false)}
-							className="mb-8 flex items-center gap-3 rounded-box px-2 py-3"
-						>
-							<span className="grid size-11 place-items-center rounded-xl bg-primary text-xl font-semibold text-primary-content">
-								oo
-							</span>
-							<span>
-								<b className="block text-lg leading-tight">office office</b>
-								<span className="text-sm text-base-content/60">
-									THE SHARED WORKSPACE
-								</span>
-							</span>
-						</Link>
-						<div className="mb-2 px-3 text-sm font-semibold uppercase tracking-wider text-base-content/50">
-							Workspace
-						</div>
-						<ul className="menu gap-1 p-0">
-							{nav
-								.filter((item) => canView(item.id))
-								.map((item) => (
-									<li key={item.id}>
-										<button
-											className={page === item.id ? "active" : ""}
-											aria-current={page === item.id ? "page" : undefined}
-											onClick={() => navigate(item.id)}
-										>
-											<ActionIcon name={item.icon} className="w-6" />
-											{item.label}
-											{item.id === "projects" && counts.projects > 0 && (
-												<span className="badge badge-sm ml-auto">
-													{counts.projects}
-												</span>
-											)}
-										</button>
-									</li>
-								))}
-						</ul>
-						<div className="mt-auto rounded-box bg-base-200 p-3">
-							<div className="flex items-center gap-3">
-								<MemberAvatar
-									name={me.name}
-									avatarUrl={me.avatarUrl}
-									avatarFileId={me.avatarFileId}
-								/>
-								<div className="min-w-0 flex-1">
-									<b className="block truncate text-sm">{me.name}</b>
-									<span className="text-sm capitalize text-base-content/60">
-										{me.role}
-									</span>
-								</div>
-								<button
-									className="btn btn-ghost btn-sm"
-									aria-label="Sign out"
-									onClick={signOut}
-								>
-									<ActionIcon name="logout" />
-								</button>
-							</div>
-						</div>
-					</aside>
-				</div>
-			</div>
+				)}
+				{page === "team" && (
+					<Team
+						members={data.members}
+						canEdit={canManageTeam}
+						onEdit={(person) => edit("member", person)}
+					/>
+				)}
+				{page === "roles" && <RolesPage />}
+				{page === "notifications" && <Notifications workspace={data} />}
+				{page === "files" && <Files workspace={data} />}
+				{page === "customers" && (
+					<Customers
+						items={data.customers}
+						canEdit={canWrite("customers")}
+						onEdit={(item) => edit("customer", item)}
+						onAdd={() => edit("customer")}
+					/>
+				)}
+				{page === "projects" && (
+					<Projects
+						items={data.projects}
+						boards={data.boards}
+						tasks={data.tasks}
+						customers={data.customers}
+						members={data.members}
+						currentUser={me}
+						canEdit={canWrite("projects")}
+						canReadReports={canView("reports")}
+						currentUserId={me.id}
+						onSaveBoard={async (board) => {
+							await saveBoard(board);
+							await queryClient.invalidateQueries({
+								queryKey: ["workspace"],
+							});
+						}}
+						onSaveTask={async (task) => {
+							await saveTask(task);
+							await queryClient.invalidateQueries({
+								queryKey: ["workspace"],
+							});
+						}}
+						onEdit={(item) => edit("project", item)}
+						onAdd={() => edit("project")}
+					/>
+				)}
+				{page === "social" && (
+					<Social
+						items={data.posts}
+						connections={data.connections}
+						demoMode={data.demoMode}
+						persistentStorage={data.persistentStorage}
+						canEdit={canWrite("social")}
+						onEdit={(item) => edit("post", item)}
+						onAdd={() => edit("post")}
+					/>
+				)}
+				{page === "reports" && (
+					<Reports
+						canEdit={canWrite("reports")}
+						currentUser={me}
+						members={data.members}
+						projects={data.projects}
+						tasks={data.tasks}
+					/>
+				)}
+				{page === "settings" && (
+					<Settings
+						data={data}
+						members={data.members}
+						demoMode={data.demoMode}
+						persistentStorage={data.persistentStorage}
+						canManage={canManageTeam}
+						theme={theme}
+						onTheme={updateTheme}
+						onSave={(value) => mutation.mutate({ kind: "settings", value })}
+						onSaveProfile={async (bio, avatarUrl, avatarFileId) => {
+							await saveProfile(bio, avatarUrl, avatarFileId);
+							await queryClient.invalidateQueries({
+								queryKey: ["workspace"],
+							});
+						}}
+						onSecret={(secret, token) => {
+							if (
+								token &&
+								token === sessionToken &&
+								token === sessionStorage.getItem(tokenKey)
+							) {
+								setSecretToReveal(secret);
+							}
+						}}
+					/>
+				)}
+			</WorkspaceShell>
+
 			{dialog && (
 				<RecordDialog
 					kind={dialog}
@@ -1438,29 +1271,15 @@ function Team({
 	members,
 	canEdit,
 	onEdit,
-	onAdd,
 }: {
 	members: Member[];
 	canEdit: boolean;
 	onEdit: (item: Member) => void;
-	onAdd: () => void;
 }) {
 	useSourceAnchor(members);
 	return (
 		<>
-			<PageTitle
-				eyebrow="People"
-				heading="People who make the work happen"
-				description="People and AI users in this workspace."
-				action={
-					canEdit && (
-						<button className="btn btn-primary" onClick={onAdd}>
-							<ActionIcon name="plus" />
-							Add member
-						</button>
-					)
-				}
-			/>
+			<p className="workspace-intro">People and AI users in this workspace.</p>
 			{!canEdit && (
 				<div className="alert mb-4">
 					You can view team details. An administrator manages team access.
@@ -1548,11 +1367,10 @@ function RolesPage() {
 	});
 	return (
 		<>
-			<PageTitle
-				eyebrow="Workspace access"
-				heading="Roles & permissions"
-				description="Roles are fixed presets. Humans and AI users share the same permissions, and AI keys inherit their user’s role."
-			/>
+			<p className="workspace-intro">
+				Roles are fixed presets. Humans and AI users share the same permissions,
+				and AI keys inherit their user’s role.
+			</p>
 			{roles.isPending && (
 				<div className="py-4">
 					<Loading label="Loading roles" />
@@ -1625,19 +1443,9 @@ function Customers({
 	);
 	return (
 		<>
-			<PageTitle
-				eyebrow="Relationships"
-				heading="Customers"
-				description="Keep the key people and context close to your team’s work."
-				action={
-					canEdit && (
-						<button className="btn btn-primary" onClick={onAdd}>
-							<ActionIcon name="plus" />
-							Add customer
-						</button>
-					)
-				}
-			/>
+			<p className="workspace-intro">
+				Keep the key people and context close to your team’s work.
+			</p>
 			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
 				<label className="input input-bordered flex w-full max-w-md items-center gap-2 bg-base-100">
 					<ActionIcon name="search" />
@@ -1880,19 +1688,9 @@ function Projects({
 	};
 	return (
 		<div className="project-desk">
-			<PageTitle
-				eyebrow="Work in motion"
-				heading="Project desk"
-				description="Choose a project, then work through its boards and tasks."
-				action={
-					canEdit && (
-						<button className="btn btn-primary" onClick={onAdd}>
-							<ActionIcon name="plus" />
-							New project
-						</button>
-					)
-				}
-			/>
+			<p className="workspace-intro">
+				Choose a project, then work through its boards and tasks.
+			</p>
 			<div
 				role="group"
 				aria-label="Filter projects"
@@ -2647,20 +2445,9 @@ function Social({
 						: "Changes reset when the server restarts."}
 				</span>
 			</div>
-			<PageTitle
-				eyebrow="Content planning"
-				heading="Social queue"
-				description="Plan content and keep review status clear. Nothing here is published."
-				action={
-					canEdit &&
-					connections.length > 0 && (
-						<button className="btn btn-primary" onClick={onAdd}>
-							<ActionIcon name="plus" />
-							Compose post
-						</button>
-					)
-				}
-			/>
+			<p className="workspace-intro">
+				Plan content and keep review status clear. Nothing here is published.
+			</p>
 			<section className="card mb-5 border border-base-300 bg-base-100 shadow-sm">
 				<div className="card-body">
 					<h2 className="font-semibold">
@@ -2863,11 +2650,16 @@ function Settings({
 			<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,.7fr)]">
 				<section className="card border border-base-300 bg-base-100 shadow-sm">
 					<div className="card-body">
-						<PageTitle
-							eyebrow="Workspace preferences"
-							heading="Settings"
-							description="Choose how your shared office looks and reads."
-						/>
+						<p className="workspace-intro">
+							Choose how your shared office looks and reads.
+						</p>
+						<Link
+							to="/roles"
+							className="link mb-4 inline-flex items-center gap-2"
+						>
+							<ActionIcon name="shield" />
+							Roles &amp; permissions
+						</Link>
 						<form
 							className="grid gap-5"
 							onSubmit={(e) => {

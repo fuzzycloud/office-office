@@ -290,7 +290,7 @@ export default function Reports({
 			<div className="reports-heading">
 				<div>
 					<p className="reports-intro">Research library</p>
-					<h2>Reports</h2>
+					<h2>Report library</h2>
 					<p>
 						Long-form research and competitor reviews, kept with their sources.
 					</p>
