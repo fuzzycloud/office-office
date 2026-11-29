@@ -15,7 +15,9 @@ service OfficeService {
   rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse);
   rpc SaveCustomer(SaveCustomerRequest) returns (SaveCustomerResponse);
   rpc SaveProject(SaveProjectRequest) returns (SaveProjectResponse);
+  rpc GetProject(GetProjectRequest) returns (GetProjectResponse);
   rpc SaveBoard(SaveBoardRequest) returns (SaveBoardResponse);
+  rpc GetBoard(GetBoardRequest) returns (GetBoardResponse);
   rpc SaveTask(SaveTaskRequest) returns (SaveTaskResponse);
   rpc GetTask(GetTaskRequest) returns (GetTaskResponse);
   rpc ListTaskDiscussion(ListTaskDiscussionRequest) returns (ListTaskDiscussionResponse);
@@ -84,6 +86,10 @@ message SaveCustomerRequest { Customer customer = 1; }
 message SaveCustomerResponse { Customer customer = 1; }
 message SaveProjectRequest { Project project = 1; }
 message SaveProjectResponse { Project project = 1; }
+message GetProjectRequest { string id = 1; }
+message GetProjectResponse { Project project = 1; }
+message GetBoardRequest { string id = 1; }
+message GetBoardResponse { Board board = 1; }
 message SaveBoardRequest { Board board = 1; }
 message SaveBoardResponse { Board board = 1; }
 message SaveTaskRequest { Task task = 1; }
@@ -149,12 +155,14 @@ message Project {
   string status = 5;
   string summary = 6;
   string target_date = 7;
+  uint32 revision = 8;
 }
 message Board {
   string id = 1;
   string project_id = 2;
   string name = 3;
   repeated string columns = 4;
+  uint32 revision = 5;
 }
 message Task {
   string id = 1;
@@ -169,6 +177,7 @@ message Task {
   uint32 comment_count = 10;
   string source_message_id = 11;
   uint32 source_message_revision = 12;
+  uint32 revision = 13;
 }
 message ReportSource { string title = 1; string url = 2; }
 message Report {

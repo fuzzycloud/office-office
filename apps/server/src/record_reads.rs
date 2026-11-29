@@ -25,4 +25,26 @@ impl WorkspaceActor {
             .cloned()
             .ok_or_else(|| ConnectError::not_found("task not found"))
     }
+    pub(super) fn get_project_as(
+        &self,
+        actor: &Principal,
+        id: &str,
+    ) -> Result<Project, ConnectError> {
+        Self::permit(actor, "projects", false)?;
+        self.state
+            .projects
+            .iter()
+            .find(|record| record.id == id)
+            .cloned()
+            .ok_or_else(|| ConnectError::not_found("project not found"))
+    }
+    pub(super) fn get_board_as(&self, actor: &Principal, id: &str) -> Result<Board, ConnectError> {
+        Self::permit(actor, "projects", false)?;
+        self.state
+            .boards
+            .iter()
+            .find(|record| record.id == id)
+            .cloned()
+            .ok_or_else(|| ConnectError::not_found("board not found"))
+    }
 }

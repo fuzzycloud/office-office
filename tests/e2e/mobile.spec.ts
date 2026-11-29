@@ -46,7 +46,9 @@ test("390px navigation, board and discussion support keyboard closing and restor
 		}),
 	).toBeVisible();
 	await navigateMobile(page, /^Projects/);
-	await page.getByRole("button", { name: /Sample launch/ }).click();
+	await page.getByLabel("Project", { exact: true }).selectOption({
+		label: "Sample launch",
+	});
 	const opener = page.getByRole("button", {
 		name: "Open task: Sample task — plan launch",
 		exact: true,

@@ -12,7 +12,6 @@ import {
 import * as v from "valibot";
 import ActionIcon from "./ActionIcon";
 import {
-	type Board,
 	bootstrapAdmin,
 	type Customer,
 	getSetupStatus,
@@ -22,32 +21,26 @@ import {
 	login,
 	logout,
 	type Member,
-	type Project,
 	recoverBrowserSession,
 	revokeAgentKey,
 	rotateAgentKey,
 	type ScheduledPost,
-	saveBoard,
 	saveCustomer,
 	saveMember,
 	savePost,
 	saveProfile,
-	saveProject,
 	saveSettings,
-	saveTask,
 	sessionChangedEvent,
 	sessionExpiredMessage,
-	type Task,
 	type Workspace,
 } from "./api";
 import Files, { ProfileUpload } from "./Files";
 import MemberAvatar from "./MemberAvatar";
 import NotificationBell from "./NotificationBell";
 import Notifications from "./Notifications";
-import ProjectDiscussion from "./ProjectDiscussion";
+import ProjectWorkspace from "./projects/ProjectWorkspace";
 import Reports from "./Reports";
 import { useSourceAnchor } from "./SourceLink";
-import TaskDetails from "./TaskDetails";
 import { Button, Field } from "./ui/controls";
 import { Dialog } from "./ui/Dialog";
 import { Empty, Loading, Notice, Toast } from "./ui/feedback";
@@ -77,9 +70,6 @@ type RecordDraft = {
 	role: string;
 	kind: string;
 	password: string;
-	customerId: string;
-	summary: string;
-	targetDate: string;
 	connectionId: string;
 	content: string;
 	scheduledAt: string;
@@ -88,7 +78,6 @@ type RecordDraft = {
 type SaveInput =
 	| { kind: "member"; value: Member }
 	| { kind: "customer"; value: Customer }
-	| { kind: "project"; value: Project }
 	| { kind: "post"; value: ScheduledPost }
 	| { kind: "settings"; value: Workspace["settings"] };
 const themes = [
@@ -184,9 +173,9 @@ export default function App() {
 	const [recoveryAttempt, setRecoveryAttempt] = useState(0);
 	const [signOutError, setSignOutError] = useState("");
 	const [theme, setTheme] = useState(initialTheme);
-	const [dialog, setDialog] = useState<
-		null | "member" | "customer" | "project" | "post"
-	>(null);
+	const [dialog, setDialog] = useState<null | "member" | "customer" | "post">(
+		null,
+	);
 	const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
 	const [secretToReveal, setSecretToReveal] = useState("");
 	const queryClient = useQueryClient();
@@ -344,7 +333,18 @@ export default function App() {
 		void queryClient.cancelQueries();
 		queryClient.clear();
 	}
-	function edit(kind: NonNullable<typeof dialog>, item?: object) {
+	function edit(kind: NonNullable<typeof dialog> | "project", item?: object) {
+		if (kind === "project") {
+			void routerNavigate({
+				to: "/projects",
+				search: (previous) =>
+					page === "projects"
+						? { ...previous, create: "project" as const }
+						: { create: "project" as const, view: "list" as const },
+				resetScroll: false,
+			});
+			return;
+		}
 		setEditing(item ? { ...item } : null);
 		setDialog(kind);
 	}
@@ -360,11 +360,9 @@ export default function App() {
 				? saveMember(payload.value)
 				: payload.kind === "customer"
 					? saveCustomer(payload.value)
-					: payload.kind === "project"
-						? saveProject(payload.value)
-						: payload.kind === "post"
-							? savePost(payload.value)
-							: saveSettings(payload.value));
+					: payload.kind === "post"
+						? savePost(payload.value)
+						: saveSettings(payload.value));
 			return { result, token };
 		},
 		onSuccess: ({ result, token }) => {
@@ -505,19 +503,6 @@ export default function App() {
 					notes: draft.notes,
 				},
 			});
-		if (kind === "project")
-			mutation.mutate({
-				kind,
-				value: {
-					id: draft.id,
-					name: draft.name,
-					customerId: draft.customerId,
-					ownerId: draft.ownerId,
-					status: draft.status,
-					summary: draft.summary,
-					targetDate: draft.targetDate,
-				},
-			});
 		if (kind === "post")
 			mutation.mutate({
 				kind,
@@ -562,7 +547,7 @@ export default function App() {
 		onSelect: () => navigate(section.id),
 	}));
 	const createCommands: Array<{
-		id: NonNullable<typeof dialog>;
+		id: NonNullable<typeof dialog> | "project";
 		section: Page;
 		label: string;
 		allowed: boolean;
@@ -649,30 +634,10 @@ export default function App() {
 					/>
 				)}
 				{page === "projects" && (
-					<Projects
-						items={data.projects}
-						boards={data.boards}
-						tasks={data.tasks}
-						customers={data.customers}
-						members={data.members}
-						currentUser={me}
+					<ProjectWorkspace
+						workspace={data}
 						canEdit={canWrite("projects")}
 						canReadReports={canView("reports")}
-						currentUserId={me.id}
-						onSaveBoard={async (board) => {
-							await saveBoard(board);
-							await queryClient.invalidateQueries({
-								queryKey: ["workspace"],
-							});
-						}}
-						onSaveTask={async (task) => {
-							await saveTask(task);
-							await queryClient.invalidateQueries({
-								queryKey: ["workspace"],
-							});
-						}}
-						onEdit={(item) => edit("project", item)}
-						onAdd={() => edit("project")}
 					/>
 				)}
 				{page === "social" && (
@@ -1527,887 +1492,6 @@ function Customers({
 	);
 }
 
-function Projects({
-	items,
-	boards,
-	tasks,
-	customers,
-	members,
-	currentUser,
-	canEdit,
-	canReadReports,
-	currentUserId,
-	onSaveBoard,
-	onSaveTask,
-	onEdit,
-	onAdd,
-}: {
-	items: Project[];
-	boards: Board[];
-	tasks: Task[];
-	customers: Customer[];
-	members: Member[];
-	currentUser: Member;
-	canEdit: boolean;
-	canReadReports: boolean;
-	currentUserId: string;
-	onSaveBoard: (board: Board) => Promise<unknown>;
-	onSaveTask: (task: Task) => Promise<unknown>;
-	onEdit: (item: Project) => void;
-	onAdd: () => void;
-}) {
-	const [filter, setFilter] = useState("all");
-	const source = new URLSearchParams(window.location.search);
-	const sourceTask =
-		source.get("sourceKind") === "task"
-			? tasks.find((task) => task.id === source.get("sourceId"))
-			: undefined;
-	const sourceBoard =
-		source.get("sourceKind") === "board"
-			? boards.find((board) => board.id === source.get("sourceId"))
-			: undefined;
-	const [selectedProjectId, setSelectedProjectId] = useState(
-		sourceTask?.projectId ||
-			sourceBoard?.projectId ||
-			(source.get("sourceKind") === "project" ? source.get("sourceId") : "") ||
-			items[0]?.id ||
-			"",
-	);
-	const [selectedBoardId, setSelectedBoardId] = useState(
-		sourceTask?.boardId ||
-			sourceBoard?.id ||
-			(window.location.hash.startsWith("#source-board-")
-				? window.location.hash.slice("#source-board-".length)
-				: ""),
-	);
-	const [selectedTaskId, setSelectedTaskId] = useState(sourceTask?.id || "");
-	const [taskSearch, setTaskSearch] = useState("");
-	const [ownerFilter, setOwnerFilter] = useState("");
-	const [priorityFilter, setPriorityFilter] = useState("");
-	const [dragTaskId, setDragTaskId] = useState("");
-	const [dropColumn, setDropColumn] = useState("");
-	const [moveNotice, setMoveNotice] = useState("");
-	const [taskDraft, setTaskDraft] = useState<Task | null>(null);
-	const [boardEditor, setBoardEditor] = useState(false);
-	const [boardProjectId, setBoardProjectId] = useState("");
-	const [boardName, setBoardName] = useState("");
-	const [boardColumns, setBoardColumns] = useState(
-		"Backlog\nIn progress\nReview\nDone",
-	);
-	const [saveError, setSaveError] = useState("");
-	const [saving, setSaving] = useState(false);
-	const shown = items.filter((p) => filter === "all" || p.status === filter);
-	const filters = ["all", "active", "on_hold", "completed", "archived"];
-	const selectedProject =
-		shown.find((item) => item.id === selectedProjectId) || shown[0];
-	useEffect(() => {
-		setBoardEditor(false);
-		setBoardName("");
-		setBoardProjectId("");
-	}, [selectedProject?.id]);
-	const projectBoards = boards.filter(
-		(board) => board.projectId === selectedProject?.id,
-	);
-	const selectedBoard =
-		projectBoards.find((board) => board.id === selectedBoardId) ||
-		projectBoards[0];
-	const allBoardTasks = tasks.filter(
-		(task) => task.boardId === selectedBoard?.id,
-	);
-	const boardTasks = allBoardTasks.filter(
-		(task) =>
-			`${task.title} ${task.description}`
-				.toLowerCase()
-				.includes(taskSearch.toLowerCase()) &&
-			(!ownerFilter ||
-				(ownerFilter === "unassigned"
-					? !task.assigneeId
-					: task.assigneeId === ownerFilter)) &&
-			(!priorityFilter || task.priority === priorityFilter),
-	);
-	const selectedTask = tasks.find((task) => task.id === selectedTaskId);
-	const moveTask = async (task: Task, column: string) => {
-		if (!canEdit || saving || task.column === column) return;
-		setSaving(true);
-		setSaveError("");
-		setMoveNotice(`Moving ${task.title}…`);
-		try {
-			await onSaveTask({ ...task, column });
-			setMoveNotice(`Moved ${task.title} to ${column}.`);
-		} catch (error) {
-			setSaveError(
-				error instanceof Error
-					? error.message
-					: "Could not move task. Try again.",
-			);
-			setMoveNotice("");
-		} finally {
-			setSaving(false);
-			setDragTaskId("");
-			setDropColumn("");
-		}
-	};
-	const availableOwners = members.some((member) => member.id === currentUserId)
-		? members
-		: [...members, currentUser];
-	const save = async (action: () => Promise<unknown>) => {
-		setSaving(true);
-		setSaveError("");
-		try {
-			await action();
-			setTaskDraft(null);
-			setBoardEditor(false);
-		} catch (error) {
-			setSaveError(
-				error instanceof Error ? error.message : "Could not save this change.",
-			);
-		} finally {
-			setSaving(false);
-		}
-	};
-	const startTask = (
-		column = selectedBoard?.columns[0] || "Backlog",
-		task?: Task,
-	) => {
-		setSaveError("");
-		setTaskDraft(
-			task
-				? { ...task }
-				: {
-						id: "",
-						projectId: selectedProject?.id || "",
-						boardId: selectedBoard?.id || "",
-						column,
-						title: "",
-						description: "",
-						assigneeId: currentUserId,
-						priority: "medium",
-						dueDate: "",
-					},
-		);
-	};
-	return (
-		<div className="project-desk">
-			<p className="workspace-intro">
-				Choose a project, then work through its boards and tasks.
-			</p>
-			<div
-				role="group"
-				aria-label="Filter projects"
-				className="tabs tabs-boxed mb-5 w-fit bg-base-200"
-			>
-				{filters.map((value) => (
-					<button
-						key={value}
-						role="tab"
-						aria-selected={filter === value}
-						onClick={() => setFilter(value)}
-						className={`tab capitalize ${filter === value ? "tab-active" : ""}`}
-					>
-						{value === "on_hold" ? "On hold" : value}
-					</button>
-				))}
-			</div>
-			{shown.length ? (
-				<div className="desk-layout">
-					<nav className="project-rail" aria-label="Projects">
-						<div className="project-rail-heading">
-							<h2>Projects</h2>
-							<span>{shown.length}</span>
-						</div>
-						{shown.map((project) => {
-							const customer = customers.find(
-								(c) => c.id === project.customerId,
-							);
-							const count = tasks.filter(
-								(task) => task.projectId === project.id,
-							).length;
-							return (
-								<button
-									key={project.id}
-									className={`project-pick ${selectedProject?.id === project.id ? "is-selected" : ""}`}
-									aria-current={
-										selectedProject?.id === project.id ? "page" : undefined
-									}
-									onClick={() => {
-										setSelectedProjectId(project.id);
-										setSelectedBoardId("");
-										setBoardEditor(false);
-										setTaskDraft(null);
-									}}
-								>
-									<span className="project-pick-title">{project.name}</span>
-									<span className="project-pick-meta">
-										{customer?.company || customer?.name || "Internal"}
-									</span>
-									<span className="project-pick-foot">
-										<span className="badge badge-sm badge-outline capitalize">
-											{project.status.replace("_", " ")}
-										</span>
-										<span>{count} tasks</span>
-									</span>
-								</button>
-							);
-						})}
-					</nav>
-					{selectedProject && (
-						<section
-							className="workbench"
-							aria-label={`${selectedProject.name} workspace`}
-						>
-							<header className="workbench-header">
-								<div>
-									<div className="flex flex-wrap items-center gap-2">
-										<span className="badge badge-outline capitalize">
-											{selectedProject.status.replace("_", " ")}
-										</span>
-										<span className="text-sm text-base-content/60">
-											Target {dateText(selectedProject.targetDate)}
-										</span>
-									</div>
-									<h2>{selectedProject.name}</h2>
-									<p>{selectedProject.summary || "No project summary yet."}</p>
-								</div>
-								<div className="workbench-actions">
-									{canEdit && (
-										<button
-											className="btn btn-ghost btn-sm"
-											onClick={() => onEdit(selectedProject)}
-										>
-											<ActionIcon name="edit" />
-											Edit project
-										</button>
-									)}
-									{canEdit && selectedBoard && (
-										<button
-											className="btn btn-primary btn-sm"
-											onClick={() => startTask()}
-										>
-											<ActionIcon name="plus" />
-											Add task
-										</button>
-									)}
-								</div>
-							</header>
-							<div className="workbench-meta">
-								<span>
-									<small>Customer</small>
-									<b>
-										{customers.find((c) => c.id === selectedProject.customerId)
-											?.company ||
-											customers.find((c) => c.id === selectedProject.customerId)
-												?.name ||
-											"Internal"}
-									</b>
-								</span>
-								<span>
-									<small>Project owner</small>
-									<b>
-										{members.find((m) => m.id === selectedProject.ownerId)
-											?.name || "Unassigned"}
-									</b>
-								</span>
-								<span>
-									<small>Board tasks</small>
-									<b>
-										{
-											tasks.filter(
-												(task) => task.projectId === selectedProject.id,
-											).length
-										}
-									</b>
-								</span>
-							</div>
-							<div className="board-bar">
-								<div
-									role="tablist"
-									aria-label="Project boards"
-									className="board-tabs"
-								>
-									{projectBoards.map((board) => (
-										<button
-											key={board.id}
-											role="tab"
-											aria-selected={(selectedBoard?.id || "") === board.id}
-											className={`board-tab ${(selectedBoard?.id || "") === board.id ? "is-active" : ""}`}
-											onClick={() => {
-												setSelectedBoardId(board.id);
-												setBoardEditor(false);
-												setTaskDraft(null);
-											}}
-										>
-											{board.name}
-											<span>
-												{
-													tasks.filter((task) => task.boardId === board.id)
-														.length
-												}
-											</span>
-										</button>
-									))}
-								</div>
-								{canEdit && (
-									<button
-										className="btn btn-ghost btn-sm"
-										onClick={() => {
-											setBoardProjectId(selectedProject.id);
-											setBoardName("");
-											setBoardColumns("Backlog\nIn progress\nReview\nDone");
-											setBoardEditor((value) => !value);
-										}}
-									>
-										<ActionIcon name="plus" />
-										New board
-									</button>
-								)}
-							</div>
-							{boardEditor && boardProjectId === selectedProject.id && (
-								<form
-									className="board-editor"
-									onSubmit={(event) => {
-										event.preventDefault();
-										const columns = boardColumns
-											.split("\n")
-											.map((column) => column.trim())
-											.filter(Boolean);
-										if (
-											!boardName.trim() ||
-											!columns.length ||
-											!selectedProject ||
-											boardProjectId !== selectedProject.id
-										)
-											return;
-										void save(async () => {
-											await onSaveBoard({
-												id: "",
-												projectId: boardProjectId,
-												name: boardName.trim(),
-												columns,
-											});
-										});
-									}}
-								>
-									<label className="form-control">
-										<span className="label-text mb-1">Board name</span>
-										<input
-											className="input input-bordered input-sm"
-											value={boardName}
-											onChange={(event) => setBoardName(event.target.value)}
-											required
-										/>
-									</label>
-									<label className="form-control">
-										<span className="label-text mb-1">
-											Columns, one per line
-										</span>
-										<textarea
-											className="textarea textarea-bordered"
-											value={boardColumns}
-											onChange={(event) => setBoardColumns(event.target.value)}
-											required
-											rows={4}
-										/>
-									</label>
-									<div className="flex gap-2">
-										<button
-											className="btn btn-primary btn-sm"
-											disabled={saving}
-										>
-											Create board
-										</button>
-										<button
-											type="button"
-											className="btn btn-ghost btn-sm"
-											onClick={() => setBoardEditor(false)}
-										>
-											Cancel
-										</button>
-									</div>
-								</form>
-							)}
-							{saveError && (
-								<div role="alert" className="alert alert-error mt-4">
-									{saveError}
-								</div>
-							)}
-							{!projectBoards.length && (
-								<div className="empty-board">
-									<h3>No board for this project</h3>
-									<p>
-										Boards give the project a clear path from backlog to done.
-									</p>
-									{canEdit && (
-										<button
-											className="btn btn-primary btn-sm"
-											onClick={() => {
-												setBoardProjectId(selectedProject.id);
-												setBoardEditor(true);
-											}}
-										>
-											Create a board
-										</button>
-									)}
-								</div>
-							)}
-							{selectedBoard && (
-								<div
-									className="board-task-filters"
-									aria-label="Filter board tasks"
-								>
-									<label className="form-control">
-										<span className="label-text mb-1">Search tasks</span>
-										<input
-											className="input input-bordered input-sm"
-											value={taskSearch}
-											onChange={(event) => setTaskSearch(event.target.value)}
-											placeholder="Title or description"
-										/>
-									</label>
-									<div className="form-control">
-										<label
-											className="label-text mb-1"
-											htmlFor="board-filter-owner"
-										>
-											Owner
-										</label>
-										<select
-											id="board-filter-owner"
-											className="select select-bordered select-sm"
-											value={ownerFilter}
-											onChange={(event) => setOwnerFilter(event.target.value)}
-										>
-											<option value="">All owners</option>
-											<option value="unassigned">Unassigned</option>
-											{availableOwners.map((member) => (
-												<option key={member.id} value={member.id}>
-													{member.name}
-												</option>
-											))}
-										</select>
-									</div>
-									<div className="form-control">
-										<label
-											className="label-text mb-1"
-											htmlFor="board-filter-priority"
-										>
-											Priority
-										</label>
-										<select
-											id="board-filter-priority"
-											className="select select-bordered select-sm"
-											value={priorityFilter}
-											onChange={(event) =>
-												setPriorityFilter(event.target.value)
-											}
-										>
-											<option value="">All priorities</option>
-											{["low", "medium", "high", "urgent"].map((value) => (
-												<option key={value}>{value}</option>
-											))}
-										</select>
-									</div>
-									<span className="text-sm text-base-content/65">
-										{boardTasks.length} of {allBoardTasks.length} tasks
-									</span>
-									{(taskSearch || ownerFilter || priorityFilter) && (
-										<button
-											className="btn btn-ghost btn-sm"
-											onClick={() => {
-												setTaskSearch("");
-												setOwnerFilter("");
-												setPriorityFilter("");
-											}}
-										>
-											Clear filters
-										</button>
-									)}
-								</div>
-							)}
-							<p role="status" className="board-move-status">
-								{moveNotice}
-							</p>
-							{selectedBoard && (
-								<div className="board-columns">
-									{selectedBoard.columns.map((column) => {
-										const columnTasks = boardTasks.filter(
-											(task) => task.column === column,
-										);
-										return (
-											<section
-												className={`board-column ${dropColumn === column ? "is-drop-target" : ""}`}
-												onDragOver={(event) => {
-													if (canEdit && dragTaskId && !saving) {
-														event.preventDefault();
-														event.dataTransfer.dropEffect = "move";
-														setDropColumn(column);
-													}
-												}}
-												onDragLeave={(event) => {
-													if (
-														!event.currentTarget.contains(
-															event.relatedTarget as Node,
-														)
-													)
-														setDropColumn("");
-												}}
-												onDrop={(event) => {
-													event.preventDefault();
-													const task = allBoardTasks.find(
-														(task) => task.id === dragTaskId,
-													);
-													if (task) void moveTask(task, column);
-												}}
-												key={`${selectedBoard.id}-${column}`}
-												aria-label={`${column}, ${columnTasks.length} tasks`}
-											>
-												<div className="column-heading">
-													<h3>{column}</h3>
-													<span>{columnTasks.length}</span>
-												</div>
-												<div className="column-tasks">
-													{columnTasks.map((task) => {
-														const owner = availableOwners.find(
-															(member) => member.id === task.assigneeId,
-														);
-														return (
-															<article
-																className={`task-row ${dragTaskId === task.id ? "is-dragging" : ""}`}
-																key={task.id}
-																draggable={canEdit && !saving}
-																aria-busy={saving}
-																onDragStart={(event) => {
-																	if (
-																		(event.target as HTMLElement).closest(
-																			"select",
-																		)
-																	) {
-																		event.preventDefault();
-																		return;
-																	}
-																	setDragTaskId(task.id);
-																	event.dataTransfer.effectAllowed = "move";
-																	event.dataTransfer.setData(
-																		"text/plain",
-																		task.id,
-																	);
-																}}
-																onDragEnd={() => {
-																	setDragTaskId("");
-																	setDropColumn("");
-																}}
-															>
-																<button
-																	className="task-main"
-																	onClick={() => setSelectedTaskId(task.id)}
-																	aria-label={`Open task: ${task.title}`}
-																>
-																	<span className="task-title">
-																		{task.title}
-																	</span>
-																	{task.description && (
-																		<span className="task-description">
-																			{task.description}
-																		</span>
-																	)}
-																	<span className="task-detail">
-																		<span
-																			className={`priority priority-${task.priority}`}
-																		>
-																			{task.priority}
-																		</span>
-																		<span>
-																			{owner?.name ||
-																				(task.assigneeId
-																					? "Assigned teammate"
-																					: "Unassigned")}
-																		</span>
-																	</span>
-																	<span className="task-due">
-																		Due {dateText(task.dueDate)}
-																		<span className="task-comment-count">
-																			{task.commentCount ?? 0} comments
-																		</span>
-																	</span>
-																</button>
-																{canEdit &&
-																	selectedBoard.columns.length > 1 && (
-																		<label
-																			className="sr-only"
-																			htmlFor={`move-${task.id}`}
-																		>
-																			Move {task.title} to column
-																		</label>
-																	)}
-																{canEdit &&
-																	selectedBoard.columns.length > 1 && (
-																		<select
-																			id={`move-${task.id}`}
-																			className="select select-bordered select-xs task-move"
-																			aria-label={`Move ${task.title} to column`}
-																			value={column}
-																			disabled={saving}
-																			onChange={(event) =>
-																				void moveTask(task, event.target.value)
-																			}
-																		>
-																			{selectedBoard.columns.map((option) => (
-																				<option key={option}>{option}</option>
-																			))}
-																		</select>
-																	)}
-															</article>
-														);
-													})}
-												</div>
-												{canEdit && (
-													<button
-														className="add-task-link"
-														onClick={() => startTask(column)}
-													>
-														<ActionIcon name="plus" />
-														Add task
-													</button>
-												)}
-											</section>
-										);
-									})}
-								</div>
-							)}
-							{!projectBoards.length &&
-								items.length > 0 &&
-								boards.length === 0 && (
-									<p className="text-sm text-base-content/60">
-										Boards are loaded from the workspace service.
-									</p>
-								)}
-						</section>
-					)}
-				</div>
-			) : (
-				<Empty
-					title={items.length ? "Nothing in this view" : "No projects yet"}
-					body={
-						items.length
-							? "Choose a different status to see other work."
-							: "Start a project to give your next piece of work a home."
-					}
-					action={canEdit && !items.length ? "New project" : undefined}
-					onClick={onAdd}
-				/>
-			)}
-			{selectedProject && (
-				<ProjectDiscussion
-					key={selectedProject.id}
-					projectId={selectedProject.id}
-					members={members}
-					boards={projectBoards}
-					canEdit={canEdit}
-					canConvert={["admin", "manager"].includes(currentUser.role)}
-					currentUser={currentUser}
-				/>
-			)}
-			{selectedTask && (
-				<TaskDetails
-					key={selectedTask.id}
-					task={selectedTask}
-					members={availableOwners}
-					columns={
-						boards.find((board) => board.id === selectedTask.boardId)
-							?.columns || []
-					}
-					currentUser={currentUser}
-					canEdit={canEdit}
-					canReadReports={canReadReports}
-					projectName={
-						items.find((project) => project.id === selectedTask.projectId)
-							?.name || "Project"
-					}
-					boardName={
-						boards.find((board) => board.id === selectedTask.boardId)?.name ||
-						"Board"
-					}
-					onClose={() => setSelectedTaskId("")}
-					onSave={onSaveTask}
-				/>
-			)}
-			{taskDraft && (
-				<TaskEditor
-					task={taskDraft}
-					members={availableOwners}
-					columns={selectedBoard?.columns || ["Backlog"]}
-					busy={saving}
-					error={saveError}
-					onClose={() => {
-						setTaskDraft(null);
-						setSaveError("");
-					}}
-					onSave={(task) => void save(() => onSaveTask(task))}
-				/>
-			)}
-		</div>
-	);
-}
-
-function TaskEditor({
-	task,
-	members,
-	columns,
-	busy,
-	error,
-	onClose,
-	onSave,
-}: {
-	task: Task;
-	members: Member[];
-	columns: string[];
-	busy: boolean;
-	error: string;
-	onClose: () => void;
-	onSave: (task: Task) => void;
-}) {
-	const [value, setValue] = useState(task);
-	const fieldId = useId();
-	return (
-		<Dialog labelledBy="task-editor-title" onClose={onClose} busy={busy}>
-			<div className="modal-box max-w-xl">
-				<h2 id="task-editor-title" className="text-xl font-semibold">
-					{task.id ? "Edit task" : "Add task"}
-				</h2>
-				<form
-					className="mt-5 grid gap-4"
-					onSubmit={(event) => {
-						event.preventDefault();
-						if (!busy) onSave(value);
-					}}
-				>
-					{error && (
-						<div role="alert" className="alert alert-error">
-							{error}
-						</div>
-					)}
-					<label className="form-control">
-						<span className="label-text mb-1">Task title</span>
-						<input
-							autoFocus
-							className="input input-bordered"
-							value={value.title}
-							onChange={(event) =>
-								setValue({ ...value, title: event.target.value })
-							}
-							required
-						/>
-					</label>
-					<div className="form-control">
-						<label
-							className="label-text mb-1"
-							htmlFor={`${fieldId}-description`}
-						>
-							Description
-						</label>
-						<textarea
-							id={`${fieldId}-description`}
-							className="textarea textarea-bordered"
-							value={value.description}
-							onChange={(event) =>
-								setValue({ ...value, description: event.target.value })
-							}
-							rows={3}
-						/>
-					</div>
-					<div className="grid gap-4 sm:grid-cols-2">
-						<div className="form-control">
-							<label className="label-text mb-1" htmlFor={`${fieldId}-owner`}>
-								Owner
-							</label>
-							<select
-								id={`${fieldId}-owner`}
-								className="select select-bordered"
-								value={value.assigneeId}
-								onChange={(event) =>
-									setValue({ ...value, assigneeId: event.target.value })
-								}
-							>
-								<option value="">Unassigned</option>
-								{members
-									.filter((member) => member.status === "active")
-									.map((member) => (
-										<option key={member.id} value={member.id}>
-											{member.name}
-										</option>
-									))}
-							</select>
-						</div>
-						<div className="form-control">
-							<label
-								className="label-text mb-1"
-								htmlFor={`${fieldId}-priority`}
-							>
-								Priority
-							</label>
-							<select
-								id={`${fieldId}-priority`}
-								className="select select-bordered"
-								value={value.priority}
-								onChange={(event) =>
-									setValue({ ...value, priority: event.target.value })
-								}
-							>
-								{["low", "medium", "high", "urgent"].map((priority) => (
-									<option key={priority} value={priority}>
-										{priority}
-									</option>
-								))}
-							</select>
-						</div>
-						<div className="form-control">
-							<label className="label-text mb-1" htmlFor={`${fieldId}-column`}>
-								Column
-							</label>
-							<select
-								id={`${fieldId}-column`}
-								className="select select-bordered"
-								value={value.column}
-								onChange={(event) =>
-									setValue({ ...value, column: event.target.value })
-								}
-							>
-								{columns.map((column) => (
-									<option key={column}>{column}</option>
-								))}
-							</select>
-						</div>
-						<label className="form-control">
-							<span className="label-text mb-1">Due date</span>
-							<input
-								type="date"
-								className="input input-bordered"
-								value={value.dueDate}
-								onChange={(event) =>
-									setValue({ ...value, dueDate: event.target.value })
-								}
-							/>
-						</label>
-					</div>
-					<div className="modal-action">
-						<button
-							type="button"
-							className="btn btn-ghost"
-							onClick={onClose}
-							disabled={busy}
-						>
-							Cancel
-						</button>
-						<button className="btn btn-primary" disabled={busy}>
-							{busy && <span className="loading loading-spinner loading-sm" />}
-							{task.id ? "Save task" : "Create task"}
-						</button>
-					</div>
-				</form>
-			</div>
-		</Dialog>
-	);
-}
-
 function Social({
 	items,
 	connections,
@@ -3038,7 +2122,7 @@ function RecordDialog({
 	onClose,
 	onSubmit,
 }: {
-	kind: "member" | "customer" | "project" | "post";
+	kind: "member" | "customer" | "post";
 	initial: Record<string, unknown> | null;
 	data: Workspace;
 	busy: boolean;
@@ -3073,9 +2157,6 @@ function RecordDialog({
 		role: readString("role", "member"),
 		kind: readString("kind", "human"),
 		password: "",
-		customerId: readString("customerId"),
-		summary: readString("summary"),
-		targetDate: readString("targetDate"),
 		connectionId: readString("connectionId", data.connections[0]?.id || ""),
 		content: readString("content"),
 		scheduledAt: localDateTime(readString("scheduledAt")),
@@ -3150,43 +2231,6 @@ function RecordDialog({
 		},
 		{ name: "notes", label: "Notes and context", textarea: true },
 	];
-	const projectFields: FieldConfig[] = [
-		{ name: "name", label: "Project name" },
-		{
-			name: "customerId",
-			label: "Customer",
-			options: [
-				["", "Internal project"],
-				...data.customers.map((customer): [string, string] => [
-					customer.id,
-					customer.company || customer.name,
-				]),
-			],
-		},
-		{
-			name: "ownerId",
-			label: "Owner",
-			options: [
-				["", "Unassigned"],
-				...data.members.map((member): [string, string] => [
-					member.id,
-					member.name,
-				]),
-			],
-		},
-		{
-			name: "status",
-			label: "Status",
-			options: [
-				["active", "Active"],
-				["on_hold", "On hold"],
-				["completed", "Completed"],
-				["archived", "Archived"],
-			],
-		},
-		{ name: "summary", label: "Project summary", textarea: true },
-		{ name: "targetDate", label: "Target date", type: "date" },
-	];
 	const postFields: FieldConfig[] = [
 		{
 			name: "connectionId",
@@ -3213,13 +2257,10 @@ function RecordDialog({
 			? memberFields
 			: kind === "customer"
 				? customerFields
-				: kind === "project"
-					? projectFields
-					: postFields;
+				: postFields;
 	const labels = {
 		member: "team member",
 		customer: "customer",
-		project: "project",
 		post: "post",
 	};
 	function update(name: TextField, value: string) {

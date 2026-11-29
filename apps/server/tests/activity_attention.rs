@@ -393,7 +393,7 @@ async fn feed_identity_private_feedback_and_assignment_reconciliation_survive_re
         )
         .await
         .unwrap();
-    service
+    let EngineOutcome::Task(unchanged) = service
         .execute(
             &admin.token,
             EngineCommand::SaveTask(SaveTaskRequest {
@@ -402,7 +402,11 @@ async fn feed_identity_private_feedback_and_assignment_reconciliation_survive_re
             }),
         )
         .await
-        .unwrap();
+        .unwrap()
+    else {
+        panic!("wrong outcome")
+    };
+    task = unchanged.task.unwrap();
     assert_eq!(
         feed(&service, &admin.token, "", 100).await.next_cursor,
         before_retry,

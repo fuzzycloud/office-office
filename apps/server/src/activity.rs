@@ -147,7 +147,11 @@ impl WorkspaceActor {
                 0,
                 v.id.clone(),
                 false,
-                self.state.projects.iter().any(|x| x == v),
+                self.state.projects.iter().any(|current| {
+                    let mut comparable = current.clone();
+                    comparable.revision = v.revision;
+                    comparable == *v
+                }),
             ),
             Edit::Board(v) => (
                 "projects",
@@ -156,7 +160,11 @@ impl WorkspaceActor {
                 0,
                 v.project_id.clone(),
                 false,
-                self.state.boards.iter().any(|x| x == v),
+                self.state.boards.iter().any(|current| {
+                    let mut comparable = current.clone();
+                    comparable.revision = v.revision;
+                    comparable == *v
+                }),
             ),
             Edit::Task(v) => (
                 "projects",
@@ -165,7 +173,11 @@ impl WorkspaceActor {
                 0,
                 v.project_id.clone(),
                 false,
-                self.state.tasks.iter().any(|x| x == v),
+                self.state.tasks.iter().any(|current| {
+                    let mut comparable = current.clone();
+                    comparable.revision = v.revision;
+                    comparable == *v
+                }),
             ),
             Edit::TaskComment(v) => (
                 "projects",
@@ -275,6 +287,11 @@ impl WorkspaceActor {
             ),
         };
         if unchanged {
+            // Accepted project-record writes still advance their editing version.
+            // Keep that version durable without reporting a business change in the feed.
+            if matches!(&edit, Edit::Project(_) | Edit::Board(_) | Edit::Task(_)) {
+                self.commit(edit, &actor.name, summary);
+            }
             return;
         }
         let source_kind = kind.strip_suffix("_saved").unwrap_or("");

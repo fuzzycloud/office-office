@@ -298,7 +298,9 @@ test("Request response from task details creates a task-linked inbox item", asyn
 	}, adminToken);
 	await page.goto("/");
 	await page.getByRole("link", { name: /^Projects/ }).click();
-	await page.getByRole("button", { name: /Sample launch/ }).click();
+	await page
+		.getByRole("combobox", { name: "Project", exact: true })
+		.selectOption({ label: "Sample launch" });
 	await page
 		.getByRole("button", {
 			name: `Open task: ${task.title}`,

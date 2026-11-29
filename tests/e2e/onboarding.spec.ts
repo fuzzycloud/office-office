@@ -115,12 +115,14 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		.selectOption({ label: "Example Browser Studio" });
 	await dialog.getByLabel("Status", { exact: true }).selectOption("on_hold");
 	await dialog
-		.getByRole("button", { name: "Add project", exact: true })
+		.getByRole("button", { name: "Create project", exact: true })
 		.click();
 	await expect(dialog).not.toBeVisible();
 
 	// Each project owns its boards; exercise the task lifecycle through RPC-backed UI.
-	await page.getByRole("button", { name: /Browser launch preview/ }).click();
+	await page.getByLabel("Project", { exact: true }).selectOption({
+		label: "Browser launch preview",
+	});
 	await page
 		.getByRole("button", { name: /Add task/ })
 		.first()
@@ -220,8 +222,10 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 	await page.getByLabel("Board name", { exact: true }).fill("Launch follow-up");
 	await page.getByRole("button", { name: "Create board", exact: true }).click();
 	await expect(
-		page.getByRole("tab", { name: /Launch follow-up/ }),
-	).toBeVisible();
+		page
+			.getByRole("combobox", { name: "Board", exact: true })
+			.locator("option:checked"),
+	).toHaveText("Launch follow-up");
 
 	await page.getByRole("link", { name: "Reports", exact: true }).click();
 	await page.getByRole("button", { name: /New report/ }).click();
@@ -414,7 +418,9 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		0,
 	);
 	await page.getByRole("link", { name: /^Projects/ }).click();
-	await page.getByRole("button", { name: /Browser launch preview/ }).click();
+	await page.getByLabel("Project", { exact: true }).selectOption({
+		label: "Browser launch preview",
+	});
 	await page
 		.getByRole("button", {
 			name: "Open task: Prepare launch checklist",

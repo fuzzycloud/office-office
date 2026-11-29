@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { refreshOnEntry, sourceSearch } from "../route-context";
+import { projectSearch } from "../projects/search";
+import { refreshOnEntry } from "../route-context";
 export const Route = createFileRoute("/projects")({
-	validateSearch: sourceSearch,
-	beforeLoad: ({ context }) =>
-		refreshOnEntry(context.queryClient, [
-			["task-discussion"],
-			["task-reports"],
-			["report"],
-			["project-discussion"],
-		]),
+	validateSearch: projectSearch,
+	beforeLoad: ({ context, cause }) =>
+		cause === "enter"
+			? refreshOnEntry(context.queryClient, [
+					["task-discussion"],
+					["task-reports"],
+					["report"],
+					["project-discussion"],
+				])
+			: undefined,
 });

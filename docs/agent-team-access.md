@@ -1,6 +1,6 @@
 # Agent team membership and project access
 
-Status: shared human/AI users, fixed roles, automatic AI keys and key rotation are implemented. Project isolation, assignment guards, task/board revisions, idempotency and optional dispatch remain requirements. The fixed-role policy supersedes v0.3.0's member access/key scopes.
+Status: shared human/AI users, fixed roles, automatic AI keys and key rotation are implemented. Project isolation, assignment guards, idempotency and optional dispatch remain requirements. The fixed-role policy supersedes v0.3.0's member access/key scopes.
 
 ## Current identity and permission contract
 
@@ -25,9 +25,9 @@ Legacy `Member.access` and key scope fields remain wire/event compatible but are
 | Identity | Human/AI members, member-bound keys, independent issuer, active-state checks | Project memberships and broader structured audit |
 | Authentication | Password/key login, JWT checks, raw-key MCP adapter, immediate revocation/rotation | OAuth discovery and live client compatibility |
 | Permissions | Fixed roles shared across transports; AI Admin can provision users | Project authorization on all reads/writes and secondary references |
-| Attribution | Stable member attribution on comments, reports and task activity | Generic workspace activity still stores actor names; full structured change audit |
+| Attribution | Stable member attribution on comments, reports and task activity | Full structured change audit beyond the actor-attributed activity feed |
 | Assignment | Optional member ID, existing-member validation, explicit Unassigned display | Active project eligibility and active-work assignment guard |
-| Reliable writes | Atomic event/credential transactions, replay and rollback, report/comment revisions | Task/board compare-and-set, durable idempotency |
+| Reliable writes | Atomic event/credential transactions, replay and rollback, project/board/task/report/comment revisions | Durable idempotency |
 | Execution | External clients execute work; app stores assignments, status and discussions | Optional generic dispatch integration |
 | Operations | File-backed SQLite, process lock, optional Litestream template, Chromium/mobile-width checks | Retained business storage, tested isolated restore, broader device/distribution review |
 
@@ -39,7 +39,7 @@ Assignment must validate active project eligibility for humans and AI. Backlog c
 
 ## Writes, history and execution
 
-Task/board updates must supply the expected revision. A stale write returns a conflict without committing events or partial changes. Create commands accept a principal-bound idempotency key: the same key and payload return the original result; the same key with a different payload is rejected. Persist the deduplication result atomically with domain events so retries after a response is lost or the process restarts do not duplicate records. Define retention and the supported retry window.
+Project/board/task updates supply the observed record revision. A stale write returns a conflict without committing events or partial changes. General create idempotency remains planned. Future create commands must accept a principal-bound idempotency key: the same key and payload return the original result; the same key with a different payload is rejected. Persist the deduplication result atomically with domain events so retries after a response is lost or the process restarts do not duplicate records. Define retention and the supported retry window.
 
 Record stable actor member ID/kind, credential ID where applicable, target IDs, action, server timestamp, relevant changes, revision and command/correlation ID. Preserve attribution after renaming, disabling or rotating credentials. Historical key references remain metadata, never a secret. Never place bearer tokens, password hashes or provider credentials in activity/events/logs. Keep security rejection logging separate from successful business events, and redact it too.
 
@@ -49,7 +49,7 @@ An assignment is planned work. Only observed execution or a deliberate authorize
 
 ## Next-deployment acceptance matrix
 
-Set up disposable offices through supported UI/RPC/engine commands. The implemented identity/roles/key lifecycle cases are covered locally; project grants, assignment guards, task/board revisions, idempotency and dispatch remain test requirements. HTTPS/client-specific verification remains separate from local coverage.
+Set up disposable offices through supported UI/RPC/engine commands. The implemented identity/roles/key lifecycle cases are covered locally; project grants, assignment guards, idempotency and dispatch remain test requirements. HTTPS/client-specific verification remains separate from local coverage.
 
 | Scenario | Expected result |
 | --- | --- |
@@ -68,10 +68,11 @@ Set up disposable offices through supported UI/RPC/engine commands. The implemen
 | Last human Admin disabled/demoted | Rejected, even when an AI Admin remains |
 | Agent addresses a project outside future grants | Must be denied across all reads/writes; not yet implemented |
 | Disabled/unassigned owner enters active work | Future guard required |
-| Concurrent task/board writes or retried creates | Future revision/idempotency guarantees required |
+| Concurrent project/board/task writes | Observed revisions reject stale updates; reread and review before retry |
+| Retried creates | General durable idempotency remains planned |
 | Assignment without confirmed execution | Does not fabricate a running runtime |
 
-Before real business data, retain storage across container upgrades and test restoring a backup to an isolated instance. A file-backed SQLite database inside a container survives same-container restarts but is lost on replacement without retained storage. Litestream replicates a local working file and is not bundled yet. Postgres is not required. Verify mobile clients and repository/dependency/asset licensing before distribution. External publishing/sending remains separately permissioned and approval-gated.
+Before real business data, retain storage across container upgrades and test restoring a backup to an isolated instance. A file-backed SQLite database inside a container survives same-container restarts but is lost on replacement without retained storage. Bundled Litestream replication is opt-in; see [storage and recovery](storage.md). Postgres is not required. Verify mobile clients and repository/dependency/asset licensing before distribution. External publishing/sending remains separately permissioned and approval-gated.
 
 ## Implementation evidence
 

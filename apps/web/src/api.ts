@@ -42,6 +42,8 @@ export const {
 	createTaskFromMessage,
 	deleteProjectMessage,
 	getTask,
+	getProject,
+	getBoard,
 	listReports,
 	getReport,
 	saveReport,

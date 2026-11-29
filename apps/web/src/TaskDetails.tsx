@@ -5,6 +5,7 @@ import ActionIcon from "./ActionIcon";
 import {
 	deleteTaskComment,
 	getReport,
+	getTask,
 	listNotifications,
 	listReports,
 	listTaskDiscussion,
@@ -20,7 +21,9 @@ import ConversationReceipt, {
 } from "./ConversationReceipt";
 import MemberAvatar from "./MemberAvatar";
 import { NotificationComposer } from "./Notifications";
+import { TaskEditor } from "./projects/Editors";
 import { useSourceAnchor } from "./SourceLink";
+import { Tabs } from "./ui/Tabs";
 
 const time = (value: bigint) =>
 	new Intl.DateTimeFormat(undefined, {
@@ -55,7 +58,9 @@ export default function TaskDetails({
 	const cache = useQueryClient();
 	const [tab, setTab] = useState("comments");
 	const [editingTask, setEditingTask] = useState(false);
-	const [draft, setDraft] = useState(task);
+	const [compact, setCompact] = useState(
+		() => window.matchMedia("(max-width: 1099px)").matches,
+	);
 	const [body, setBody] = useState("");
 	const [savedConversation, setSavedConversation] =
 		useState<SavedConversation | null>(null);
@@ -72,16 +77,28 @@ export default function TaskDetails({
 	const [requestResponse, setRequestResponse] = useState(false);
 	const [notificationBusy, setNotificationBusy] = useState(false);
 	useEffect(() => {
-		const opener =
-			document.activeElement instanceof HTMLElement
-				? document.activeElement
-				: null;
-		dialog.current?.showModal();
+		const media = window.matchMedia("(max-width: 1099px)");
+		const update = () => setCompact(media.matches);
+		media.addEventListener("change", update);
+		return () => media.removeEventListener("change", update);
+	}, []);
+	useEffect(() => {
+		const opener = document.activeElement;
 		return () => {
 			dialog.current?.close();
-			opener?.focus();
+			if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
 		};
 	}, []);
+	useEffect(() => {
+		const node = dialog.current;
+		if (!node || editingTask) return;
+		const focused = document.activeElement;
+		node.close();
+		if (compact) node.showModal();
+		else node.show();
+		if (focused instanceof HTMLElement && node.contains(focused))
+			focused.focus();
+	}, [compact, editingTask]);
 	const attention = useQuery({
 		queryKey: ["notifications", "task", task.id],
 		queryFn: () =>
@@ -226,31 +243,51 @@ export default function TaskDetails({
 			);
 		},
 	});
-	const saveTaskMutation = useMutation({
-		mutationFn: () => onSave(draft),
-		onSuccess: async () => {
-			setEditingTask(false);
-			await refresh();
-		},
-	});
-	const busy =
-		mutation.isPending || saveTaskMutation.isPending || notificationBusy;
+	const busy = mutation.isPending || notificationBusy || editingTask;
+
 	const comments = discussion.data?.comments || [];
 	const replyParent = comments.find((comment) => comment.id === parentId);
-	const change = (key: keyof Task, value: string) =>
-		setDraft((current) => ({ ...current, [key]: value }));
+
 	useSourceAnchor(discussion.data);
 	return (
 		<dialog
 			ref={dialog}
-			className="modal task-dialog"
+			className={compact ? "modal task-dialog" : "task-context-dialog"}
+			aria-modal={compact}
+			onKeyDown={(event) => {
+				if (
+					!compact &&
+					event.key === "Escape" &&
+					!document.querySelector("dialog:modal")
+				) {
+					event.preventDefault();
+					if (!busy) onClose();
+				}
+			}}
 			aria-labelledby={`${id}-title`}
 			onCancel={(event) => {
 				event.preventDefault();
 				if (!busy) onClose();
 			}}
 		>
-			<div className="modal-box task-detail-box">
+			{editingTask && (
+				<TaskEditor
+					task={task}
+					members={members}
+					columns={columns}
+					onReload={getTask}
+					onClose={() => setEditingTask(false)}
+					onSave={async (value) => {
+						const result = await onSave(value);
+						setEditingTask(false);
+						await refresh();
+						return result;
+					}}
+				/>
+			)}
+			<div
+				className={compact ? "modal-box task-detail-box" : "task-detail-box"}
+			>
 				<header className="task-detail-header">
 					<div>
 						<p className="text-sm text-base-content/65">
@@ -259,6 +296,7 @@ export default function TaskDetails({
 						<h2 id={`${id}-title`}>{task.title}</h2>
 					</div>
 					<button
+						type="button"
 						className="btn btn-ghost btn-circle btn-sm"
 						aria-label="Close task details"
 						title="Close task details"
@@ -310,184 +348,42 @@ export default function TaskDetails({
 								onBusyChange={setNotificationBusy}
 							/>
 						)}
-						{editingTask ? (
-							<form
-								className="task-edit-form"
-								onSubmit={(event) => {
-									event.preventDefault();
-									saveTaskMutation.mutate();
-								}}
-							>
-								<fieldset disabled={busy} className="grid gap-4">
-									<label className="form-control">
-										<span className="label-text mb-1">Task title</span>
-										<input
-											className="input input-bordered w-full"
-											value={draft.title}
-											onChange={(event) => change("title", event.target.value)}
-											required
-											maxLength={200}
-										/>
-									</label>
-									<div className="form-control">
-										<label
-											className="label-text mb-1"
-											htmlFor={`${id}-description`}
-										>
-											Description
-										</label>
-										<textarea
-											id={`${id}-description`}
-											className="textarea textarea-bordered min-h-48 w-full"
-											value={draft.description}
-											onChange={(event) =>
-												change("description", event.target.value)
-											}
-										/>
-									</div>
-									<div className="task-property-edit">
-										<div className="form-control">
-											<label
-												className="label-text mb-1"
-												htmlFor={`${id}-owner`}
-											>
-												Owner
-											</label>
-											<select
-												id={`${id}-owner`}
-												className="select select-bordered"
-												value={draft.assigneeId}
-												onChange={(event) =>
-													change("assigneeId", event.target.value)
-												}
-											>
-												<option value="">Unassigned</option>
-												{members
-													.filter(
-														(m) =>
-															m.status === "active" ||
-															m.id === draft.assigneeId,
-													)
-													.map((m) => (
-														<option key={m.id} value={m.id}>
-															{m.name}
-														</option>
-													))}
-											</select>
-										</div>
-										<div className="form-control">
-											<label
-												className="label-text mb-1"
-												htmlFor={`${id}-priority`}
-											>
-												Priority
-											</label>
-											<select
-												id={`${id}-priority`}
-												className="select select-bordered"
-												value={draft.priority}
-												onChange={(event) =>
-													change("priority", event.target.value)
-												}
-											>
-												{["low", "medium", "high", "urgent"].map((p) => (
-													<option key={p}>{p}</option>
-												))}
-											</select>
-										</div>
-										<div className="form-control">
-											<label
-												className="label-text mb-1"
-												htmlFor={`${id}-column`}
-											>
-												Column
-											</label>
-											<select
-												id={`${id}-column`}
-												className="select select-bordered"
-												value={draft.column}
-												onChange={(event) =>
-													change("column", event.target.value)
-												}
-											>
-												{columns.map((c) => (
-													<option key={c}>{c}</option>
-												))}
-											</select>
-										</div>
-										<label className="form-control">
-											<span className="label-text mb-1">Due date</span>
-											<input
-												type="date"
-												className="input input-bordered"
-												value={draft.dueDate}
-												onChange={(event) =>
-													change("dueDate", event.target.value)
-												}
-											/>
-										</label>
-									</div>
-									{saveTaskMutation.isError && (
-										<p role="alert" className="text-error">
-											{saveTaskMutation.error.message}
-										</p>
-									)}
-									<div className="flex justify-end gap-2">
-										<button
-											type="button"
-											className="btn btn-ghost btn-sm"
-											onClick={() => setEditingTask(false)}
-										>
-											Cancel
-										</button>
-										<button className="btn btn-primary btn-sm">
-											{saveTaskMutation.isPending ? "Saving…" : "Save task"}
-										</button>
-									</div>
-								</fieldset>
-							</form>
-						) : (
-							<section className="task-description-reading">
-								<div className="flex items-center justify-between gap-3">
-									<h3>Description</h3>
-									{canEdit && (
-										<button
-											className="btn btn-ghost btn-sm"
-											onClick={() => {
-												setDraft(task);
-												saveTaskMutation.reset();
-												setEditingTask(true);
-											}}
-										>
-											<ActionIcon name="edit" />
-											Edit task
-										</button>
-									)}
-								</div>
-								<p>{task.description || "No description yet."}</p>
-							</section>
-						)}
-						<div
-							className="task-discussion-tabs"
-							role="tablist"
-							aria-label="Task discussion"
-						>
-							{["comments", "activity"].map((value) => (
-								<button
-									key={value}
-									id={`${id}-${value}-tab`}
-									role="tab"
-									aria-selected={tab === value}
-									aria-controls={`${id}-panel`}
-									className={`btn btn-sm ${tab === value ? "btn-primary" : "btn-ghost"}`}
-									onClick={() => setTab(value)}
-								>
-									{value === "comments"
-										? `Comments${discussion.data ? ` (${comments.filter((c) => !c.deleted).length})` : ""}`
-										: "Activity"}
-								</button>
-							))}
+
+						<section className="task-description-reading">
+							<div className="flex items-center justify-between gap-3">
+								<h3>Description</h3>
+								{canEdit && (
+									<button
+										type="button"
+										className="btn btn-ghost btn-sm"
+										onClick={() => {
+											setEditingTask(true);
+										}}
+									>
+										<ActionIcon name="edit" />
+										Edit task
+									</button>
+								)}
+							</div>
+							<p>{task.description || "No description yet."}</p>
+						</section>
+						<div className="task-discussion-tabs">
+							<Tabs
+								id={id}
+								label="Task discussion"
+								value={tab}
+								onValueChange={setTab}
+								items={[
+									{
+										value: "comments",
+										label: `Comments${discussion.data ? ` (${comments.filter((comment) => !comment.deleted).length})` : ""}`,
+									},
+									{ value: "activity", label: "Activity" },
+								]}
+							/>
+
 							<button
+								type="button"
 								className="btn btn-ghost btn-sm ml-auto"
 								aria-label="Refresh discussion"
 								disabled={discussion.isFetching || busy}
@@ -514,6 +410,7 @@ export default function TaskDetails({
 										Could not load discussion: {discussion.error.message}
 									</span>
 									<button
+										type="button"
 										className="btn btn-sm"
 										onClick={() => void discussion.refetch()}
 									>
@@ -527,6 +424,7 @@ export default function TaskDetails({
 										<p>{error}</p>
 										{conflict && (
 											<button
+												type="button"
 												className="btn btn-sm mt-2"
 												onClick={async () => {
 													const result = await discussion.refetch();
@@ -674,6 +572,7 @@ export default function TaskDetails({
 																<>
 																	<span>Delete this comment?</span>
 																	<button
+																		type="button"
 																		className="btn btn-error btn-xs"
 																		disabled={busy || conflict}
 																		onClick={() => mutation.mutate("delete")}
@@ -682,6 +581,7 @@ export default function TaskDetails({
 																		Delete comment
 																	</button>
 																	<button
+																		type="button"
 																		className="btn btn-ghost btn-xs"
 																		disabled={busy}
 																		onClick={() => setDeleteId("")}
@@ -692,6 +592,7 @@ export default function TaskDetails({
 															) : (
 																<>
 																	<button
+																		type="button"
 																		className="btn btn-ghost btn-xs"
 																		aria-label="Edit comment"
 																		disabled={busy || conflict}
@@ -717,6 +618,7 @@ export default function TaskDetails({
 																		Edit
 																	</button>
 																	<button
+																		type="button"
 																		className="btn btn-ghost btn-xs"
 																		aria-label="Delete comment"
 																		disabled={busy || conflict}
@@ -880,6 +782,7 @@ export default function TaskDetails({
 									<p role="alert">
 										Could not load reports.{" "}
 										<button
+											type="button"
 											className="link"
 											onClick={() => void reports.refetch()}
 										>
@@ -891,6 +794,7 @@ export default function TaskDetails({
 										{reports.data.map((r) => (
 											<li key={r.id}>
 												<button
+													type="button"
 													className="link text-left"
 													onClick={() =>
 														setReportId(reportId === r.id ? "" : r.id)
@@ -911,6 +815,7 @@ export default function TaskDetails({
 				{reportId && canReadReports && (
 					<section className="task-linked-report-reader">
 						<button
+							type="button"
 							className="btn btn-ghost btn-sm float-right"
 							onClick={() => setReportId("")}
 						>
@@ -935,18 +840,20 @@ export default function TaskDetails({
 					</section>
 				)}
 			</div>
-			<form
-				method="dialog"
-				className="modal-backdrop"
-				onSubmit={(event) => {
-					event.preventDefault();
-					if (!busy) onClose();
-				}}
-			>
-				<button aria-label="Close task details" disabled={busy}>
-					Close
-				</button>
-			</form>
+			{compact && (
+				<form
+					method="dialog"
+					className="modal-backdrop"
+					onSubmit={(event) => {
+						event.preventDefault();
+						if (!busy) onClose();
+					}}
+				>
+					<button type="submit" aria-label="Close task details" disabled={busy}>
+						Close
+					</button>
+				</form>
+			)}
 		</dialog>
 	);
 }

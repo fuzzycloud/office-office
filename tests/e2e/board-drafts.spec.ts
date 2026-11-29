@@ -26,7 +26,9 @@ test("changing project status filters discards the previous project's board draf
 		token,
 	);
 	await page.goto("/projects");
-	await page.getByRole("button", { name: /Sample launch/ }).click();
+	await page.getByLabel("Project", { exact: true }).selectOption({
+		label: "Sample launch",
+	});
 	await page.getByRole("button", { name: /New board/ }).click();
 	await page
 		.getByLabel("Board name", { exact: true })
@@ -34,7 +36,9 @@ test("changing project status filters discards the previous project's board draf
 	await page
 		.getByRole("textbox", { name: "Columns, one per line", exact: true })
 		.fill("Launch backlog\nLaunch review");
-	await page.getByRole("tab", { name: "On hold", exact: true }).click();
+	await page
+		.getByLabel("Project status", { exact: true })
+		.selectOption("on_hold");
 	await expect(
 		page.getByRole("heading", { name: customerProject.name, exact: true }),
 	).toBeVisible();
@@ -51,8 +55,10 @@ test("changing project status filters discards the previous project's board draf
 		.fill("Customer-only board");
 	await page.getByRole("button", { name: "Create board", exact: true }).click();
 	await expect(
-		page.getByRole("tab", { name: /Customer-only board/ }),
-	).toBeVisible();
+		page
+			.getByRole("combobox", { name: "Board", exact: true })
+			.locator("option:checked"),
+	).toHaveText("Customer-only board");
 	const saved = await (await office.rpc("GetWorkspace", {}, token)).json();
 	expect(
 		saved.boards.find(

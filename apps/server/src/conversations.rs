@@ -930,6 +930,7 @@ impl WorkspaceActor {
             .cloned()
             .ok_or_else(|| ConnectError::not_found("message not found"))?;
         let mut task = request.task.ok_or_else(|| bad("task required"))?;
+        revisions::next_revision(task.revision, None)?;
         if !task.id.is_empty() || task.project_id != message.project_id {
             return Err(bad("new task must belong to the source project"));
         }
@@ -967,6 +968,7 @@ impl WorkspaceActor {
         let mut task = self.save_task_as(actor, task)?;
         task.source_message_id = message.id.clone();
         task.source_message_revision = message.revision;
+        task.revision = revisions::next_revision(task.revision, Some(task.revision))?;
         self.commit_actor(
             Edit::Task(task.clone()),
             actor,
