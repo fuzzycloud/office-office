@@ -375,9 +375,11 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 	await dialog.getByRole("button", { name: "Add post", exact: true }).click();
 	await expect(dialog).not.toBeVisible();
 	await expect(
-		page.getByText("Sample post from browser smoke test. No publishing.", {
-			exact: true,
-		}),
+		page
+			.getByRole("article", { name: "Post details", exact: true })
+			.getByText("Sample post from browser smoke test. No publishing.", {
+				exact: true,
+			}),
 	).toBeVisible();
 
 	await page.getByRole("link", { name: "Settings", exact: true }).click();

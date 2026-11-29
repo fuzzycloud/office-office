@@ -32,6 +32,7 @@ pub mod files;
 mod notifications;
 mod record_reads;
 mod revisions;
+mod social;
 mod storage;
 use proto::office::v1::*;
 
@@ -254,6 +255,7 @@ struct State {
     agent_keys: Vec<AgentKey>,
     connections: Vec<SocialConnection>,
     posts: Vec<ScheduledPost>,
+    post_history: Vec<ScheduledPost>,
     activity: Vec<Activity>,
     feed_entries: Vec<ActivityEntry>,
     project_messages: Vec<ProjectMessage>,
@@ -392,7 +394,10 @@ impl Aggregate<State, Edit, Event> for Projection {
             }
             Event::AgentKey(v) => upsert(&mut state.agent_keys, v.clone(), |x| &x.id),
             Event::Connection(v) => upsert(&mut state.connections, v.clone(), |x| &x.id),
-            Event::Post(v) => upsert(&mut state.posts, v.clone(), |x| &x.id),
+            Event::Post(v) => {
+                state.post_history.push(v.clone());
+                upsert(&mut state.posts, v.clone(), |x| &x.id);
+            }
             Event::Settings(v) => state.settings = v.clone(),
             Event::Activity(v) => state.activity.insert(0, v.clone()),
         }
@@ -2247,44 +2252,6 @@ impl WorkspaceActor {
     fn agent_workspace(&self, token: &str) -> Result<GetWorkspaceResponse, ConnectError> {
         let actor = self.user(token)?;
         Ok(self.workspace(actor))
-    }
-    fn save_post(
-        &mut self,
-        token: String,
-        request: SavePostRequest,
-    ) -> Result<SavePostResponse, ConnectError> {
-        let actor = self.user(&token)?;
-        Self::permit(&actor, "social", true)?;
-        let mut p = request.post.ok_or_else(|| bad("post required"))?;
-        required(&p.content, "post content", 3000)?;
-        allowed(
-            &p.status,
-            &["draft", "queued", "needs_review"],
-            "post status",
-        )?;
-        if !self
-            .state
-            .connections
-            .iter()
-            .any(|v| v.id == p.connection_id)
-        {
-            return Err(bad("unknown social connection"));
-        }
-        if (p.status == "queued" || !p.scheduled_at.is_empty()) && !valid_timestamp(&p.scheduled_at)
-        {
-            return Err(bad("scheduled time must be ISO 8601"));
-        }
-        if p.id.is_empty() {
-            p.id = id();
-        } else if !self.state.posts.iter().any(|v| v.id == p.id) {
-            return Err(bad("unknown post id"));
-        }
-        p.author_id = actor.id.clone();
-        self.commit_actor(Edit::Post(p.clone()), &actor, "Social draft saved");
-        Ok(SavePostResponse {
-            post: Some(p).into(),
-            ..Default::default()
-        })
     }
     fn save_settings(
         &mut self,

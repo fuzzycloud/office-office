@@ -32,7 +32,7 @@ just test-e2e
 
 `pnpm test:e2e` invokes the same Playwright suite. Its global setup builds the React UI and Rust server once. Each test starts that real server with a fresh SQLite database in a temporary directory. No test uses the development database, resets an existing office, or relies on another test running first. Setup and fixture records enter through normal RPC and engine commands; most browser scenarios use real RPCs throughout. File UI contract tests explicitly intercept file metadata/byte transfers without claiming to verify S3; bootstrap, sessions and role setup still use the real server. A test can stop and restart its own server against the same database to verify replay and session persistence.
 
-The suite covers first-admin registration, optional starter data, team onboarding, customers, projects and boards, task comments and activity, research reports, social drafts, themes, permissions and AI key revocation. Additional scenarios cover a rejected browser session, recovery from one failed RPC, draft preservation without duplicate writes, author-versus-peer permissions, board/project isolation, mobile navigation and keyboard focus restoration. Failure simulations abort a request before delivery; they do not fabricate successful responses or claim to test an uncertain response after a committed write. HTTP tests exercise the real ConnectRPC and MCP endpoints. Test agent keys and logins belong only to disposable test offices. No AWS or social provider credentials are needed for the automated suite, and no test publishes posts or contacts external providers.
+The suite covers first-admin registration, optional starter data, team onboarding, customers, projects and boards, task comments and activity, research reports, social drafts, themes, permissions and AI key revocation. Additional scenarios cover a rejected browser session, recovery from one failed RPC, draft preservation without duplicate writes, author-versus-peer permissions, board/project isolation, mobile navigation and keyboard focus restoration. Failure simulations distinguish requests aborted before delivery from committed writes whose browser receipts are deliberately lost; see the workflow-specific coverage below. They do not fabricate successful domain or provider receipts. HTTP tests exercise the real ConnectRPC and MCP endpoints. Test agent keys and logins belong only to disposable test offices. No AWS or social provider credentials are needed for the automated suite, and no test publishes posts or contacts external providers.
 
 Run a focused file or inspect a failure:
 
@@ -342,3 +342,20 @@ across restart, SQL rollback, conversion retries and derived comment counts.
 conflict draft retention and explicit reload, missing source recovery, desktop
 panes, mobile resizing and global creation cancellation. Client tests verify
 focused read records, forwarded revisions and malformed save receipts.
+
+## Social workflow regression coverage
+
+`social-api.spec.ts` verifies guarded create/update replay after later edits and
+restart, legacy omitted guards, live roles and AI key revocation. Rust social
+tests cover replay normalization, version overflow and atomic rollback. Client
+tests verify guard presence and exact save receipts; pure scheduling tests cover
+workspace zones, fractions, offset differences, DST gaps and repeated hours.
+
+The browser social scenarios cover URL/history context, draft discard choices,
+pending controls, live role changes, failed workspace refresh and recovery,
+frozen editor timezones and explicit DST occurrence selection. Lost-receipt
+tests deliberately let the real server commit through `route.fetch()` and then
+replace only the browser response with an error. The retry must confirm that
+original intent without duplicate posts or erasing newer local edits. This
+specifically tests an uncertain response after a committed queue write; it does
+not simulate successful provider publishing.

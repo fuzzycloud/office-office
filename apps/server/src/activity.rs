@@ -271,7 +271,7 @@ impl WorkspaceActor {
                 "social",
                 "post_saved",
                 v.id.clone(),
-                0,
+                v.revision,
                 String::new(),
                 false,
                 self.state.posts.iter().any(|x| x == v),

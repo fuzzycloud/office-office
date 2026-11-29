@@ -18,7 +18,7 @@ for (const scenario of [
 	},
 ]) {
 	test.describe(scenario.timezoneId, () => {
-		test.use({ timezoneId: scenario.timezoneId });
+		test.use({ timezoneId: "UTC" });
 
 		test("editing a post preserves its instant and changed local times save as UTC", async ({
 			page,
@@ -28,6 +28,20 @@ for (const scenario of [
 			const workspace = await (
 				await office.rpc("GetWorkspace", {}, token)
 			).json();
+			expect(
+				(
+					await office.rpc(
+						"SaveSettings",
+						{
+							settings: {
+								...workspace.settings,
+								timezone: scenario.timezoneId,
+							},
+						},
+						token,
+					)
+				).ok(),
+			).toBeTruthy();
 			const post = {
 				...workspace.posts[0],
 				content: "Timezone regression post",
@@ -40,9 +54,14 @@ for (const scenario of [
 				token,
 			);
 			await page.goto("/social");
-			const card = page.locator("article").filter({ hasText: post.content });
+			const card = page
+				.locator(".social-post-row")
+				.filter({ hasText: post.content });
 			await card.getByRole("button", { name: "Edit", exact: true }).click();
-			const dialog = page.getByRole("dialog");
+			const dialog = page.getByRole("dialog", {
+				name: "Edit post",
+				exact: true,
+			});
 			await expect(
 				dialog.getByLabel("Scheduled time", { exact: true }),
 			).toHaveValue(scenario.local);
@@ -60,7 +79,7 @@ for (const scenario of [
 			).toBe(scenario.stored);
 
 			await page
-				.locator("article")
+				.locator(".social-post-row")
 				.filter({ hasText: "Edited content" })
 				.getByRole("button", { name: "Edit", exact: true })
 				.click();

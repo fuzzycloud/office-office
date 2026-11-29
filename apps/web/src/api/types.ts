@@ -23,6 +23,8 @@ export type Customer = Omit<GeneratedCustomer, "$typeName">;
 export type Project = Omit<GeneratedProject, "$typeName">;
 export type Board = Omit<GeneratedBoard, "$typeName">;
 export type ScheduledPost = Omit<GeneratedScheduledPost, "$typeName">;
+/** Older callers can omit the guard; new editors retain their observed revision. */
+export type PostInput = Omit<ScheduledPost, "revision"> & { revision?: number };
 export type Task = Omit<
 	GeneratedTask,
 	"$typeName" | "commentCount" | "sourceMessageId" | "sourceMessageRevision"

@@ -25,18 +25,7 @@ export type RecordDraft = {
 	role: string;
 	kind: string;
 	password: string;
-	connectionId: string;
-	content: string;
-	scheduledAt: string;
-	authorId: string;
 };
-
-function localDateTime(value: string) {
-	if (!value) return "";
-	const date = new Date(value);
-	const pad = (part: number) => String(part).padStart(2, "0");
-	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 export default function RecordDialog({
 	kind,
@@ -47,7 +36,7 @@ export default function RecordDialog({
 	onClose,
 	onSubmit,
 }: {
-	kind: "member" | "customer" | "post";
+	kind: "member" | "customer";
 	initial: Record<string, unknown> | null;
 	data: Workspace;
 	busy: boolean;
@@ -71,7 +60,7 @@ export default function RecordDialog({
 		name: readString("name"),
 		email: readString("email"),
 		company: readString("company"),
-		status: readString("status", kind === "post" ? "draft" : "active"),
+		status: readString("status", "active"),
 		ownerId: readString("ownerId", data.currentUser.id),
 		notes: readString("notes"),
 		jobTitle: readString("jobTitle"),
@@ -82,10 +71,6 @@ export default function RecordDialog({
 		role: readString("role", "member"),
 		kind: readString("kind", "human"),
 		password: "",
-		connectionId: readString("connectionId", data.connections[0]?.id || ""),
-		content: readString("content"),
-		scheduledAt: localDateTime(readString("scheduledAt")),
-		authorId: readString("authorId", data.currentUser.id),
 	}));
 	type TextField = Exclude<keyof RecordDraft, "id" | "password">;
 	type FieldConfig = {
@@ -157,37 +142,10 @@ export default function RecordDialog({
 		},
 		{ name: "notes", label: "Notes and context", textarea: true },
 	];
-	const postFields: FieldConfig[] = [
-		{
-			name: "connectionId",
-			label: "Channel",
-			options: data.connections.map((connection): [string, string] => [
-				connection.id,
-				connection.platform,
-			]),
-		},
-		{ name: "content", label: "Post content", textarea: true },
-		{ name: "scheduledAt", label: "Scheduled time", type: "datetime-local" },
-		{
-			name: "status",
-			label: "Status",
-			options: [
-				["draft", "Draft"],
-				["queued", "Queued"],
-				["needs_review", "Needs review"],
-			],
-		},
-	];
-	const fields =
-		kind === "member"
-			? memberFields
-			: kind === "customer"
-				? customerFields
-				: postFields;
+	const fields = kind === "member" ? memberFields : customerFields;
 	const labels = {
 		member: "team member",
 		customer: "customer",
-		post: "post",
 	};
 	function update(name: TextField, value: string) {
 		setValues((current) => ({
@@ -203,16 +161,12 @@ export default function RecordDialog({
 	function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (busy || pictureBusy) return;
-		const requiredValue = kind === "post" ? values.content : values.name;
 		const required = v.safeParse(
 			v.pipe(v.string(), v.trim(), v.minLength(1)),
-			requiredValue,
+			values.name,
 		);
 		if (!required.success) {
-			rejectField(
-				kind === "post" ? "content" : "name",
-				kind === "post" ? "Add some post content." : "Add a name.",
-			);
+			rejectField("name", "Add a name.");
 			return;
 		}
 		if (
@@ -253,12 +207,6 @@ export default function RecordDialog({
 		onSubmit({
 			...values,
 			id: isEdit ? values.id : "",
-			scheduledAt:
-				kind === "post" && values.scheduledAt
-					? values.scheduledAt === localDateTime(readString("scheduledAt"))
-						? readString("scheduledAt")
-						: new Date(values.scheduledAt).toISOString()
-					: values.scheduledAt,
 		});
 	}
 	return (
@@ -298,9 +246,7 @@ export default function RecordDialog({
 							: values.kind === "agent"
 								? "Saving an AI user creates a member-bound key. Copy its secret now; it is shown once."
 								: "Adding someone records them here; it does not send an invitation."
-						: kind === "post"
-							? "This saves a queue record only. It will not publish to a channel."
-							: "Save changes to the shared workspace."}
+						: "Save changes to the shared workspace."}
 				</p>
 				{kind === "member" && (
 					<div className="form-control mt-4">

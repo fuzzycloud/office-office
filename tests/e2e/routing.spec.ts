@@ -159,10 +159,18 @@ test("Reports refreshes its separate list after an AI member writes while away",
 	await page.getByRole("link", { name: "Reports", exact: true }).click();
 	await expect(page).toHaveURL(`${office.url}/reports`);
 	await expect(
+		page.getByRole("heading", { name: "No reports yet", exact: true }),
+	).toBeVisible();
+	await expect(
 		page.getByRole("button", { name: /External agent route report/ }),
 	).toHaveCount(0);
 	await page.getByRole("link", { name: /^Projects/ }).click();
 	await expect(page).toHaveURL(`${office.url}/projects`);
+	// Location changes before async route presentation commits. Establish that
+	// the browser is actually away before the external write and Back action.
+	await expect(
+		page.getByRole("heading", { name: "Projects", level: 1, exact: true }),
+	).toBeVisible();
 	const saved = await office.rpc(
 		"SaveReport",
 		{
