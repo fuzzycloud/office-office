@@ -39,7 +39,9 @@ export default function SourceLink({
 		: "";
 	const context = query.data;
 	if (context) {
-		if (context.kind === "board") href = sourceHref("board", context.id);
+		if (context.kind === "agent_key")
+			href = `/settings?${new URLSearchParams({ sourceKind: context.kind, sourceId: context.id })}`;
+		else if (context.kind === "board") href = sourceHref("board", context.id);
 		else if (context.module === "reports" && context.reportId)
 			href = sourceHref(
 				"report",

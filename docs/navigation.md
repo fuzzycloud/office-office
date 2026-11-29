@@ -86,3 +86,20 @@ wait for an already open command, bell or composer dialog to close, preserving
 modal order. Closing selection preserves filters and returns focus to its row
 when present. Notification links select current state by exact ID; report/file
 source links continue to carry their exact historical revision.
+
+## Customers and team
+
+Customer search, status and owner filters live in the URL. Team search, user type,
+role and status filters do likewise. Opening a record pushes its exact source ID;
+filter changes replace the current history entry. Details remain readable when
+filters hide their row. Missing links offer recovery, and closing details returns
+focus to the row or the search field. Both screens use the shared desktop context
+pane and mobile modal. Search-only changes keep the current workspace cache;
+entering either section revalidates it.
+
+Create/edit selectors preserve filters on cancellation. After a confirmed save,
+incompatible filters are cleared to reveal the returned record, provided the user
+is still in the initiating navigation and session. Read-only members can inspect
+records; unsupported editor links explain the permission requirement. Team's own
+profile action opens the same self-profile fields as Settings. AI key activity
+links open the authorized key controls in Settings; secrets remain issuance-only.

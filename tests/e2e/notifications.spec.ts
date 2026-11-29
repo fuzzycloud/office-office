@@ -468,6 +468,8 @@ test("Office activity history shows durable business changes with source navigat
 		.click();
 	await expect(page).toHaveURL(/\/customers\?sourceKind=customer&sourceId=/);
 	await expect(
-		page.getByText("Activity customer", { exact: true }),
+		page
+			.getByRole("article", { name: "Example", exact: true })
+			.getByText("Activity customer", { exact: true }),
 	).toBeVisible();
 });

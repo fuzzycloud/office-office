@@ -1,7 +1,12 @@
+import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { expect, test } from "@playwright/test";
 import { createOfficeClient } from "../src/api/client";
-import { OfficeService } from "../src/gen/office/v1/office_pb";
+import {
+	CustomerSchema,
+	MemberSchema,
+	OfficeService,
+} from "../src/gen/office/v1/office_pb";
 
 // These tests run in Node: importing the factory must never access window/storage.
 test("focused reads unwrap their domain records and preserve request IDs", async () => {
@@ -266,7 +271,7 @@ test("member saves retain the one-time secret and agent key receipt", async () =
 		createRouterTransport((router) =>
 			router.service(OfficeService, {
 				saveMember: (req) => ({
-					member: req.member,
+					member: { ...req.member, id: req.member?.id || "saved-member" },
 					agentKey: { id: "key-1" },
 					secret: "one-time-key",
 				}),
@@ -292,6 +297,44 @@ test("member saves retain the one-time secret and agent key receipt", async () =
 		agentKey: { id: "key-1" },
 		secret: "one-time-key",
 	});
+});
+
+test("member, self-profile and customer writes reject absent saved records", async () => {
+	const api = createOfficeClient(
+		createRouterTransport((router) =>
+			router.service(OfficeService, {
+				saveMember: () => ({}),
+				saveProfile: () => ({}),
+				saveCustomer: () => ({}),
+			}),
+		),
+	);
+	await expect
+		.soft(api.saveMember(create(MemberSchema, { id: "sample-member" })))
+		.rejects.toThrow(/missing/i);
+	await expect
+		.soft(api.saveProfile("Sample bio", "", ""))
+		.rejects.toThrow(/missing/i);
+	await expect
+		.soft(api.saveCustomer(create(CustomerSchema, { id: "sample-customer" })))
+		.rejects.toThrow(/missing/i);
+});
+
+test("member and customer updates reject receipts for another record", async () => {
+	const api = createOfficeClient(
+		createRouterTransport((router) =>
+			router.service(OfficeService, {
+				saveMember: () => ({ member: { id: "another-member" } }),
+				saveCustomer: () => ({ customer: { id: "another-customer" } }),
+			}),
+		),
+	);
+	await expect
+		.soft(api.saveMember(create(MemberSchema, { id: "sample-member" })))
+		.rejects.toThrow(/different/i);
+	await expect
+		.soft(api.saveCustomer(create(CustomerSchema, { id: "sample-customer" })))
+		.rejects.toThrow(/different/i);
 });
 
 test("RPC errors keep their status code", async () => {

@@ -61,7 +61,7 @@ The internal [`office-sqlite-journal`](crates/sqlite-journal/README.md) helper u
 
 ## Team profiles
 
-Human and AI members have an optional plain-text bio and HTTPS profile picture URL. Admins edit them in Team, including uploading or choosing a gallery picture for an existing member; every active user can edit their own bio and picture in Settings, including Viewers. Self-profile editing cannot change roles, account status or credentials. Initials remain the fallback when an image is missing or fails to load. With optional S3-compatible file storage configured, members can upload a private profile picture; hosted HTTPS URLs remain supported without a server-side fetch. Uploaded pictures are validated and normalized by the server. Profile changes use the same event/actor/SQLite pipeline as other records. See [profiles](docs/profiles.md).
+Human and AI members have an optional plain-text bio and HTTPS profile picture URL. Admins edit them in Team, including uploading or choosing a gallery picture for an existing member; every active user can edit their own bio and picture from their Team details or Settings, including Viewers. Self-profile editing cannot change roles, account status or credentials. Initials remain the fallback when an image is missing or fails to load. With optional S3-compatible file storage configured, members can upload a private profile picture; hosted HTTPS URLs remain supported without a server-side fetch. Uploaded pictures are validated and normalized by the server. Profile changes use the same event/actor/SQLite pipeline as other records. See [profiles](docs/profiles.md).
 
 ## Files
 

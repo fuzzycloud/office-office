@@ -19,15 +19,26 @@ function stableTimes(value: unknown): unknown {
 	if (Array.isArray(value)) return value.map(stableTimes);
 	if (!value || typeof value !== "object") return value;
 	return Object.fromEntries(
-		Object.entries(value).map(([key, item]) => [
-			key,
-			["createdAt", "updatedAt", "occurredAt"].includes(key) &&
-			typeof item === "string"
-				? item.includes("T")
-					? instant
-					: epoch
-				: stableTimes(item),
-		]),
+		Object.entries(value).map(([key, item]) => {
+			if (
+				key === "expiresAt" &&
+				(typeof item === "string" || typeof item === "number") &&
+				Number.isFinite(Number(item)) &&
+				Number(item) !== 0
+			) {
+				const stableExpiry = Number(epoch) + 90 * 24 * 60 * 60;
+				return [
+					key,
+					typeof item === "string" ? String(stableExpiry) : stableExpiry,
+				];
+			}
+			if (
+				["createdAt", "updatedAt", "occurredAt"].includes(key) &&
+				typeof item === "string"
+			)
+				return [key, item.includes("T") ? instant : epoch];
+			return [key, stableTimes(item)];
+		}),
 	);
 }
 async function rpc(
@@ -57,6 +68,23 @@ async function ready(page: Page) {
 	});
 	await expect(page.getByText(/^Loading[^a-z]/)).toHaveCount(0);
 	await page.mouse.move(0, 0);
+}
+
+async function navigateSection(page: Page, name: string, mobile: boolean) {
+	if (mobile) {
+		await page
+			.getByRole("button", { name: "Open navigation", exact: true })
+			.click();
+		await page
+			.getByRole("dialog", { name: "Workspace navigation", exact: true })
+			.getByRole("link", { name, exact: true })
+			.click();
+		return;
+	}
+	await page
+		.getByRole("complementary", { name: "Workspace sidebar", exact: true })
+		.getByRole("link", { name, exact: true })
+		.click();
 }
 
 test("Approved office screens retain layout and SVG icons", async ({
@@ -442,19 +470,149 @@ test("Approved office screens retain layout and SVG icons", async ({
 	await expect(discussion).toHaveScreenshot("project-discussion.png", {
 		stylePath: resolve(__dirname, "component-screenshot.css"),
 	});
-	await page.goto("/team");
-	await page
-		.getByRole("row")
-		.filter({ hasText: "Sample researcher" })
-		.getByRole("button", { name: "Edit", exact: true })
-		.click();
+	await page.goto("/customers");
 	await expect(
-		page
-			.getByRole("dialog")
-			.getByRole("button", { name: "Save changes", exact: true }),
+		page.getByRole("region", { name: "Customer list", exact: true }),
+	).toBeVisible();
+	await ready(page);
+	await expect(page).toHaveScreenshot("customer-list.png");
+	await page
+		.getByRole("button", {
+			name: `Open customer: ${customer.company}`,
+			exact: true,
+		})
+		.click();
+	const customerDetail = page.getByRole("article", {
+		name: customer.company,
+		exact: true,
+	});
+	await expect(customerDetail).toBeVisible();
+	await expect(
+		customerDetail
+			.getByRole("region", { name: "Customer projects", exact: true })
+			.getByRole("link", { name: project.name, exact: true }),
+	).toBeVisible();
+	await ready(page);
+	await expect(page).toHaveScreenshot("customer-detail.png");
+	await customerDetail
+		.getByRole("button", { name: "Edit details", exact: true })
+		.click();
+	const customerEditor = page.getByRole("dialog", {
+		name: "Edit customer",
+		exact: true,
+	});
+	await expect(customerEditor).toBeVisible();
+	await ready(page);
+	await expect(customerEditor).toHaveScreenshot("customer-editor.png");
+	await customerEditor
+		.getByRole("button", { name: "Close dialog", exact: true })
+		.click();
+	await expect(customerEditor).toHaveCount(0);
+	await page
+		.getByRole("button", { name: "Close customer details", exact: true })
+		.click();
+	await navigateSection(page, "Team", mobile);
+
+	await expect(
+		page.getByRole("region", { name: "Team directory", exact: true }),
+	).toBeVisible();
+	await ready(page);
+	await expect(page).toHaveScreenshot("team-list.png");
+	await page
+		.getByRole("button", {
+			name: `Open member: ${agent.name}`,
+			exact: true,
+		})
+		.click();
+	const memberDetail = page.getByRole("article", {
+		name: agent.name,
+		exact: true,
+	});
+	await expect(memberDetail).toBeVisible();
+	await ready(page);
+	await expect(page).toHaveScreenshot("member-detail.png");
+	await page
+		.getByRole("button", { name: "Close member details", exact: true })
+		.click();
+	await page
+		.getByRole("button", {
+			name: `Open member: ${user.name}`,
+			exact: true,
+		})
+		.click();
+	const selfDetail = page.getByRole("article", {
+		name: user.name,
+		exact: true,
+	});
+	await expect(selfDetail).toBeVisible();
+	await selfDetail
+		.getByRole("button", { name: "Edit my profile", exact: true })
+		.click();
+	const selfProfileEditor = page.getByRole("dialog", {
+		name: "Edit my profile",
+		exact: true,
+	});
+	await expect(selfProfileEditor).toBeVisible();
+	await selfProfileEditor
+		.getByLabel("Bio", { exact: true })
+		.fill("Sample profile draft for visual review.");
+	await ready(page);
+	await expect(selfProfileEditor).toHaveScreenshot("self-profile-editor.png");
+	await selfProfileEditor
+		.getByRole("button", { name: "Close profile editor", exact: true })
+		.click();
+	await expect(selfProfileEditor).toHaveCount(0);
+	await page
+		.getByRole("button", { name: "Close member details", exact: true })
+		.click();
+	await navigateSection(page, "Settings", mobile);
+	const aiKeyCard = page.locator("section.card").filter({
+		has: page.getByRole("heading", { name: "AI access keys", exact: true }),
+	});
+	await expect(aiKeyCard).toBeVisible();
+	await expect(
+		aiKeyCard.getByRole("article").getByText(agent.name, { exact: true }),
+	).toBeVisible();
+	await expect(aiKeyCard.getByText(/^Active · expires /)).toBeVisible();
+	await ready(page);
+	await expect(aiKeyCard).toHaveScreenshot("ai-key-controls.png", {
+		stylePath: resolve(__dirname, "component-screenshot.css"),
+	});
+	await navigateSection(page, "Team", mobile);
+	await page
+		.getByRole("button", {
+			name: `Open member: ${agent.name}`,
+			exact: true,
+		})
+		.click();
+	const selectedAgent = page.getByRole("article", {
+		name: agent.name,
+		exact: true,
+	});
+	await expect(selectedAgent).toBeVisible();
+	await selectedAgent
+		.getByRole("button", { name: "Edit teammate", exact: true })
+		.click();
+	const memberEditor = page.getByRole("dialog", {
+		name: "Edit team member",
+		exact: true,
+	});
+	await expect(
+		memberEditor.getByRole("button", { name: "Save changes", exact: true }),
 	).toBeInViewport();
 	await ready(page);
 	await expect(page).toHaveScreenshot("member-editor.png");
+	const memberStatus = memberEditor.getByLabel("Status", { exact: true });
+	await memberStatus.scrollIntoViewIfNeeded();
+	await expect(memberStatus).toBeInViewport();
+	await expect(memberStatus).toHaveValue("active");
+	await memberEditor
+		.getByRole("button", { name: "Close dialog", exact: true })
+		.click();
+	await expect(memberEditor).toHaveCount(0);
+	await page
+		.getByRole("button", { name: "Close member details", exact: true })
+		.click();
 
 	await page.goto(`/reports?sourceKind=report&sourceId=${report.id}`);
 	await expect(
