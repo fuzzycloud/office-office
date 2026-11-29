@@ -23,10 +23,20 @@ export function createFilesApi(client: Client<typeof OfficeService>) {
 		expectedRevision: number,
 		options?: CallOptions,
 	) {
-		return client.deleteFile(
+		const response = await client.deleteFile(
 			create(DeleteFileRequestSchema, { id, expectedRevision }),
 			options,
 		);
+		if (
+			!response.file ||
+			response.file.id !== id ||
+			!response.file.deleted ||
+			!response.file.revision
+		)
+			throw new Error(
+				"The deletion response does not confirm the selected file was removed.",
+			);
+		return { ...response, file: response.file };
 	}
 
 	return { listFiles, deleteFile };

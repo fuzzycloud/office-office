@@ -10,10 +10,11 @@ import type {
 	GetWorkspaceResponse,
 	Notification,
 	Report,
+	ReportReview,
 	WorkspaceSettings,
 } from "../gen/office/v1/office_pb";
 
-export type { AgentKey, Notification, Report };
+export type { AgentKey, Notification, Report, ReportReview };
 export type Member = Omit<GeneratedMember, "$typeName" | "avatarFileId"> & {
 	avatarFileId?: string;
 	password?: string;

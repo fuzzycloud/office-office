@@ -244,6 +244,7 @@ test("cookie sessions upload and download files without a bearer header", async 
 		await route.fulfill({ contentType: "text/plain", body: content });
 	});
 	await page.getByRole("link", { name: "Files", exact: true }).click();
+	await page.getByRole("button", { name: "Upload files", exact: true }).click();
 	await page.getByLabel("Upload a file", { exact: true }).setInputFiles({
 		name: "cookie.txt",
 		mimeType: "text/plain",

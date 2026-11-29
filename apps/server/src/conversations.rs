@@ -1020,6 +1020,118 @@ impl WorkspaceActor {
             ..Default::default()
         })
     }
+    fn report_review_has_provenance(&self, report: &Report) -> bool {
+        // Original legacy editions can lack feed provenance. Later editions must
+        // have a stable actor record, never an identity inferred from a name.
+        report.revision <= 1
+            || self.state.feed_entries.iter().any(|entry| {
+                entry.source_kind == "report"
+                    && entry.source_id == report.id
+                    && entry.source_revision == report.revision
+            })
+    }
+
+    fn validate_report_reviewer(
+        &self,
+        actor: &Principal,
+        report: &Report,
+        reviewer_id: &str,
+    ) -> Result<(), ConnectError> {
+        let edited_revision = self.state.feed_entries.iter().any(|entry| {
+            entry.source_kind == "report"
+                && entry.source_id == report.id
+                && entry.source_revision == report.revision
+                && entry.actor_id == reviewer_id
+        });
+        if reviewer_id == actor.id || reviewer_id == report.author_id || edited_revision {
+            return Err(bad("self review is not allowed"));
+        }
+        let member = self
+            .state
+            .members
+            .iter()
+            .find(|member| member.id == reviewer_id && member.status == "active")
+            .ok_or_else(|| bad("active reviewer required"))?;
+        Self::permit(
+            &Principal {
+                member: member.clone(),
+            },
+            "reports",
+            true,
+        )?;
+        if self.state.report_reviews.iter().any(|review| {
+            review.report_id == report.id
+                && review.report_revision == report.revision
+                && review.reviewer_id == reviewer_id
+                && review.status == "pending"
+        }) {
+            return Err(ConnectError::already_exists(
+                "reviewer already has a pending review",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(super) fn report_review_context_as(
+        &self,
+        actor: &Principal,
+        request: GetReportReviewContextRequest,
+    ) -> Result<GetReportReviewContextResponse, ConnectError> {
+        Self::permit(actor, "reports", false)?;
+        let latest = self
+            .state
+            .reports
+            .iter()
+            .find(|report| report.id == request.report_id)
+            .ok_or_else(|| ConnectError::not_found("report not found"))?;
+        let revision = if request.report_revision == 0 {
+            latest.revision
+        } else {
+            request.report_revision
+        };
+        if revision != latest.revision
+            && !self
+                .state
+                .report_history
+                .iter()
+                .any(|report| report.id == latest.id && report.revision == revision)
+        {
+            return Err(ConnectError::not_found("report revision not found"));
+        }
+        let reason = if Self::permit(actor, "reports", true).is_err() {
+            "Your role cannot request report reviews."
+        } else if revision != latest.revision {
+            "Open the latest report revision before requesting a review."
+        } else if !self.report_review_has_provenance(latest) {
+            "Save the report once before requesting a review."
+        } else {
+            ""
+        };
+        let can_request_review = reason.is_empty();
+        let eligible_reviewer_ids = if can_request_review {
+            self.state
+                .members
+                .iter()
+                .filter(|member| {
+                    self.validate_report_reviewer(actor, latest, &member.id)
+                        .is_ok()
+                })
+                .map(|member| member.id.clone())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Ok(GetReportReviewContextResponse {
+            report_id: latest.id.clone(),
+            report_revision: revision,
+            latest_revision: latest.revision,
+            can_request_review,
+            eligible_reviewer_ids,
+            unavailable_reason: reason.into(),
+            ..Default::default()
+        })
+    }
+
     pub(super) fn request_report_review_as(
         &mut self,
         actor: &Principal,
@@ -1078,48 +1190,11 @@ impl WorkspaceActor {
                 "review must target the current exact report revision",
             ));
         }
-        if report.revision > 1
-            && !self.state.feed_entries.iter().any(|e| {
-                e.source_kind == "report"
-                    && e.source_id == report.id
-                    && e.source_revision == report.revision
-            })
-        {
+        if !self.report_review_has_provenance(report) {
             return Err(bad("save the report once before requesting a review"));
         }
         for reviewer_id in &reviewers {
-            let edited_revision = self.state.feed_entries.iter().any(|e| {
-                e.source_kind == "report"
-                    && e.source_id == report.id
-                    && e.source_revision == report.revision
-                    && e.actor_id == *reviewer_id
-            });
-            if *reviewer_id == actor.id || *reviewer_id == report.author_id || edited_revision {
-                return Err(bad("self review is not allowed"));
-            }
-            let member = self
-                .state
-                .members
-                .iter()
-                .find(|m| m.id == *reviewer_id && m.status == "active")
-                .ok_or_else(|| bad("active reviewer required"))?;
-            Self::permit(
-                &Principal {
-                    member: member.clone(),
-                },
-                "reports",
-                true,
-            )?;
-            if self.state.report_reviews.iter().any(|r| {
-                r.report_id == request.report_id
-                    && r.report_revision == request.report_revision
-                    && r.reviewer_id == *reviewer_id
-                    && r.status == "pending"
-            }) {
-                return Err(ConnectError::already_exists(
-                    "reviewer already has a pending review",
-                ));
-            }
+            self.validate_report_reviewer(actor, report, reviewer_id)?;
         }
         let mut reviews = Vec::new();
         for reviewer_id in reviewers {

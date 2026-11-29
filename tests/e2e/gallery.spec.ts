@@ -250,11 +250,23 @@ test("Gallery previews and downloads authenticated bytes, retries failures, rest
 				id: "preview-good",
 				expectedRevision: 1,
 			});
+			const request = route.request().postDataJSON();
+			const deletedFile = files.find((file) => file.id === request.id);
+			expect(deletedFile).toBeDefined();
 			files.splice(
 				files.findIndex((file) => file.id === "preview-good"),
 				1,
 			);
-			await route.fulfill({ json: {} });
+			await route.fulfill({
+				json: {
+					file: {
+						...deletedFile,
+						id: request.id,
+						deleted: true,
+						revision: request.expectedRevision + 1,
+					},
+				},
+			});
 		},
 	);
 	await signInPage(page, token);
@@ -492,7 +504,19 @@ for (const source of [
 			"**/rpc/office.v1.OfficeService/DeleteFile",
 			async (route) => {
 				deletes += 1;
-				await route.fulfill({ json: {} });
+				const request = route.request().postDataJSON();
+				const deletedFile = files.find((file) => file.id === request.id);
+				expect(deletedFile).toBeDefined();
+				await route.fulfill({
+					json: {
+						file: {
+							...deletedFile,
+							id: request.id,
+							deleted: true,
+							revision: request.expectedRevision + 1,
+						},
+					},
+				});
 			},
 		);
 		await signInPage(page, token, "/settings");
@@ -559,9 +583,13 @@ for (const failure of ["thumbnail", "upload"]) {
 		const { token, user } = await office.bootstrap(false);
 		const originalId = "shared-retry-image";
 		const copiedId = "owned-retried-image";
-		await installFilesRoute(page, token, [
-			imageFile(originalId, "Shared retry.png", "reports", "another-member"),
-		]);
+		const sourceFile = imageFile(
+			originalId,
+			"Shared retry.png",
+			"reports",
+			"another-member",
+		);
+		await installFilesRoute(page, token, [sourceFile]);
 		let selecting = false;
 		let failed = false;
 		let uploads = 0;
@@ -612,7 +640,17 @@ for (const failure of ["thumbnail", "upload"]) {
 			"**/rpc/office.v1.OfficeService/DeleteFile",
 			async (route) => {
 				deletes += 1;
-				await route.fulfill({ json: {} });
+				const request = route.request().postDataJSON();
+				await route.fulfill({
+					json: {
+						file: {
+							...sourceFile,
+							id: request.id,
+							deleted: true,
+							revision: request.expectedRevision + 1,
+						},
+					},
+				});
 			},
 		);
 		await signInPage(page, token, "/settings");

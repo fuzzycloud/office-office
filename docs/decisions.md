@@ -126,3 +126,11 @@ claim about the ecosystem.
 **Placement**: `home/`, `notifications/` and the shared responsive `ui/ContextPanel`; focused `GetNotification` through the existing actor policy.
 **Constraints applied**: Sender/recipient/current-Admin visibility, side-effect-free reads, exact report review revisions, draft retention, actual saved receipts and immutable conversion retries. Humans and AI keep the same RPC policy; handling requests does not execute work.
 **Deferred**: Other module workflows, GitHub synchronization and final cross-screen acceptance remain separate milestone issues. No notification cursor, review authority or runtime boundary changes.
+
+## Report and attachment workflow ownership — 2026-11-29
+
+**Decision**: Keep paginated report metadata separate from exact body reads, and add a bodyless review-context read that shares the actor's stable-ID reviewer policy.
+**Context**: Filtered metadata pages cannot establish whether selected historical content is current, and editor display names cannot establish reviewer eligibility. Review notes and mutation attempts must retain their observed revisions while reads refresh or the selected exact body loads.
+**Placement**: `apps/web/src/reports/` owns the library, reader, editor, review controllers and plain drafts; `apps/web/src/files/` owns list/gallery, contextual details and attachment dialogs. The existing authenticated image and profile upload controls remain shared. Protobuf, RPC and MCP expose `GetReportReviewContext` and optional global metadata grouping through the same actor.
+**Constraints applied**: Shared human/AI live authorization, stable request replay, revision-aware writes, confirmed receipts, local draft retention, explicit file limits and history-retaining soft deletion. No durability or event schema migration is needed. Report drafts omit protobuf message identity before reconstructing citation messages for writes.
+**Deferred**: Historical file byte snapshots, object erasure, project isolation, external research execution and posting remain outside this change. The final cross-screen acceptance audit remains #27.

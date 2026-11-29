@@ -48,10 +48,10 @@ them preserves its filters, selected record and scroll. Activating the current
 section link retains its validated source search/hash and suppresses scroll reset.
 Choosing the already active section from commands also keeps that source context.
 Other section links clear unrelated source selectors; browser Back/reload restores
-existing source URLs, including exact report revisions. Existing section filters
-that live only in component state are not yet serialized across reload or arbitrary
-cross-section navigation; their full URL migration belongs to the corresponding
-screen issues. No second data cache or draft registry is introduced by the shell.
+existing source URLs, including exact report revisions. Screen-specific URL state
+is validated by each route; local form drafts remain in the screen that owns them
+and are not serialized. No second data cache or draft registry is introduced by
+the shell.
 
 Samples remain explicitly marked **Sample workspace**. Persistence/connector
 explanations live in relevant settings/status content rather than a global banner
@@ -86,6 +86,23 @@ wait for an already open command, bell or composer dialog to close, preserving
 modal order. Closing selection preserves filters and returns focus to its row
 when present. Notification links select current state by exact ID; report/file
 source links continue to carry their exact historical revision.
+
+## Reports and files
+
+The report library keeps `q`, `status`, `projectId`, `groupBy` (`topic` or
+`period`) and `offset` in `/reports`. Opening a report adds its exact
+`sourceKind=report` and `sourceId`; an optional `revision` opens a historical
+read view. Editor intent is represented by `create` or `edit`, while report body
+text and unsaved changes remain local to the editor. Report list pages contain 20
+items, and the grouping labels cover the returned page; the RPC response carries
+the global order and count.
+
+Files keeps `q`, `category`, `projectId`, `view`, and upload intent in `/files`.
+Opening a file uses `sourceKind=file` and its ID; a revision selector is retained
+for links, but file metadata and bytes represent the current record. The Files
+view and Gallery share category/search state. Their selected detail uses the
+desktop context pane or narrow-screen modal, and its close action preserves list
+filters. Route-level revalidation refreshes server data when a section is entered.
 
 ## Customers and team
 

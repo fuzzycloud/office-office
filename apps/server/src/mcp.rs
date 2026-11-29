@@ -12,8 +12,9 @@ use axum::{
 use office_server::{
     EngineCommand, EngineOutcome, OfficePreviewService,
     proto::office::v1::{
-        Board, DeleteTaskCommentRequest, ListReportsRequest, Member, Report, ReportSource,
-        SaveMemberRequest, SaveProfileRequest, SaveReportRequest, SaveTaskCommentRequest, Task,
+        Board, DeleteTaskCommentRequest, GetReportReviewContextRequest, ListReportsRequest, Member,
+        Report, ReportSource, SaveMemberRequest, SaveProfileRequest, SaveReportRequest,
+        SaveTaskCommentRequest, Task,
     },
 };
 use rmcp::{
@@ -209,10 +210,17 @@ fn tools() -> Vec<Tool> {
         .with_annotations(write.clone()),
         Tool::new(
             "office_list_reports",
-            "List research report summaries, newest first. Bodies are omitted; use office_get_report to read findings and sources. Supports query, status, project and offset pagination. Requires reports read or write permission.",
-            schema(json!({"type":"object","properties":{"query":{"type":"string","maxLength":200},"status":{"type":"string","enum":["","draft","published"]},"project_id":{"type":"string"},"page_size":{"type":"integer","minimum":1,"maximum":100,"default":20},"offset":{"type":"integer","minimum":0}},"additionalProperties":false})),
+            "List research report summaries, newest first within optional topic or period groups. Grouping is global before pagination and blank groups come last. Bodies are omitted; use office_get_report to read findings and sources. Supports query, status, project and offset pagination. Requires reports read or write permission.",
+            schema(json!({"type":"object","properties":{"query":{"type":"string","maxLength":200},"status":{"type":"string","enum":["","draft","published"]},"project_id":{"type":"string"},"group_by":{"type":"string","enum":["","topic","period"]},"page_size":{"type":"integer","minimum":1,"maximum":100,"default":20},"offset":{"type":"integer","minimum":0}},"additionalProperties":false})),
         )
         .with_raw_output_schema(schema(json!({"type":"object","properties":{"reports":{"type":"array","items":{"type":"object"}},"totalCount":{"type":"integer"},"nextOffset":{"type":"integer"}},"required":["reports","totalCount","nextOffset"]})))
+        .with_annotations(read.clone()),
+        Tool::new(
+            "office_get_report_review_context",
+            "Read exact report revision and latest revision metadata plus current review-request eligibility, without report bodies or mutations. report_revision=0 selects latest. Eligibility is advisory: writes revalidate current permissions and revision. Viewers can read context but cannot request reviews.",
+            schema(json!({"type":"object","properties":{"report_id":{"type":"string","minLength":1},"report_revision":{"type":"integer","minimum":0,"maximum":4294967295_u64,"default":0}},"required":["report_id"],"additionalProperties":false})),
+        )
+        .with_raw_output_schema(schema(json!({"type":"object","properties":{"reportId":{"type":"string"},"reportRevision":{"type":"integer"},"latestRevision":{"type":"integer"},"canRequestReview":{"type":"boolean"},"eligibleReviewerIds":{"type":"array","items":{"type":"string"}},"unavailableReason":{"type":"string"}},"required":["reportId","reportRevision","latestRevision","canRequestReview","eligibleReviewerIds","unavailableReason"]})))
         .with_annotations(read.clone()),
         Tool::new(
             "office_get_report",
@@ -1050,6 +1058,7 @@ impl ServerHandler for OfficeMcp {
                         query: string_arg(&args, "query")?,
                         status: string_arg(&args, "status")?,
                         project_id: string_arg(&args, "project_id")?,
+                        group_by: string_arg(&args, "group_by")?,
                         page_size: uint_arg(&args, "page_size", 20)?,
                         offset: uint_arg(&args, "offset", 0)?,
                         ..Default::default()
@@ -1065,6 +1074,33 @@ impl ServerHandler for OfficeMcp {
                             Err(error) => report_error(error),
                         }
                     }
+                }
+            }
+            "office_get_report_review_context" => {
+                let parsed = (|| -> Result<GetReportReviewContextRequest, String> {
+                    Ok(GetReportReviewContextRequest {
+                        report_id: string_arg(&args, "report_id")?,
+                        report_revision: uint_arg(&args, "report_revision", 0)?,
+                        ..Default::default()
+                    })
+                })();
+                match parsed {
+                    Err(message) => failure(message),
+                    Ok(request) => match self
+                        .service
+                        .get_report_review_context(&self.token, request)
+                        .await
+                    {
+                        Ok(context) => success(json!({
+                            "reportId": context.report_id,
+                            "reportRevision": context.report_revision,
+                            "latestRevision": context.latest_revision,
+                            "canRequestReview": context.can_request_review,
+                            "eligibleReviewerIds": context.eligible_reviewer_ids,
+                            "unavailableReason": context.unavailable_reason,
+                        })),
+                        Err(error) => report_error(error),
+                    },
                 }
             }
             "office_get_report" => match request_arg(&args) {
@@ -2132,6 +2168,75 @@ mod tests {
         assert_eq!(status, StatusCode::OK, "{response}");
         assert_eq!(response["result"]["isError"], false, "{name}: {response}");
         response["result"]["structuredContent"].clone()
+    }
+    #[tokio::test]
+    async fn review_context_and_grouped_report_tools_use_current_agent_policy() {
+        let app = app(Arc::new(OfficePreviewService::new()));
+        let (admin, secret, key_id) = key(&app, "member").await;
+        let alpha = tool_ok(
+            &app,
+            &secret,
+            "office_save_report",
+            json!({"title":"Sample MCP context alpha metadata","topic":" Alpha ","body":"Sample report body"}),
+        )
+        .await;
+        tool_ok(
+            &app,
+            &secret,
+            "office_save_report",
+            json!({"title":"Sample MCP context zeta metadata","topic":"Zeta","body":"Another sample body"}),
+        )
+        .await;
+        let context = tool_ok(
+            &app,
+            &secret,
+            "office_get_report_review_context",
+            json!({"report_id":alpha["report"]["id"],"report_revision":1}),
+        )
+        .await;
+        assert_eq!(context["reportId"], alpha["report"]["id"]);
+        assert_eq!(context["reportRevision"], 1);
+        assert_eq!(context["latestRevision"], 1);
+        assert_eq!(context["canRequestReview"], true);
+        assert!(context.get("report").is_none());
+        let grouped = tool_ok(
+            &app,
+            &secret,
+            "office_list_reports",
+            json!({"query":"Sample MCP context","group_by":"topic","page_size":1}),
+        )
+        .await;
+        assert_eq!(grouped["reports"][0]["id"], alpha["report"]["id"]);
+        assert!(
+            grouped["reports"][0]["body"]
+                .as_str()
+                .unwrap_or("")
+                .is_empty()
+        );
+        assert!(grouped["nextOffset"].as_u64().unwrap() > 0);
+        let (_, invalid) = mcp(&app, Some(&secret), None, json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"office_list_reports","arguments":{"group_by":"unknown"}}})).await;
+        assert_eq!(invalid["result"]["isError"], true);
+        let workspace = rpc(&app, "GetWorkspace", Some(&admin), json!({})).await;
+        let mut member = workspace["members"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|member| member["name"] == "MCP agent")
+            .unwrap()
+            .clone();
+        member["role"] = json!("viewer");
+        rpc(&app, "SaveMember", Some(&admin), json!({"member":member})).await;
+        let viewer = tool_ok(
+            &app,
+            &secret,
+            "office_get_report_review_context",
+            json!({"report_id":alpha["report"]["id"]}),
+        )
+        .await;
+        assert_eq!(viewer["canRequestReview"], false);
+        assert_eq!(viewer["eligibleReviewerIds"], json!([]));
+        rpc(&app, "RevokeAgentKey", Some(&admin), json!({"id":key_id})).await;
+        assert_eq!(mcp(&app, Some(&secret), None, json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"office_get_report_review_context","arguments":{"report_id":alpha["report"]["id"]}}})).await.0, StatusCode::UNAUTHORIZED);
     }
     #[tokio::test]
     async fn raw_key_tools_share_conversations_exact_reviews_activity_and_source_policy() {

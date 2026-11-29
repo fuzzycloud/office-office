@@ -45,7 +45,7 @@ import SelfProfileEditor from "./profile/SelfProfileEditor";
 import RecordEditor, {
 	type RecordDraft as RecordEditorDraft,
 } from "./records/RecordDialog";
-import Reports from "./Reports";
+import Reports from "./reports/Workspace";
 import { useSourceAnchor } from "./SourceLink";
 import TeamWorkspace from "./team/Workspace";
 import { matchesMemberQuery, teamSearch } from "./team/search";

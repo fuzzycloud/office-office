@@ -38,6 +38,9 @@ test("section URLs survive reload and back/forward while revisits load external 
 	await page.goto("/");
 	await page.getByRole("link", { name: /^Projects/ }).click();
 	await expect(page).toHaveURL(`${office.url}/projects`);
+	await expect(
+		page.getByRole("heading", { name: "Projects", level: 1, exact: true }),
+	).toBeVisible();
 
 	const first = await office.rpc(
 		"SaveCustomer",
@@ -59,6 +62,9 @@ test("section URLs survive reload and back/forward while revisits load external 
 
 	await page.getByRole("link", { name: /^Projects/ }).click();
 	await expect(page).toHaveURL(`${office.url}/projects`);
+	await expect(
+		page.getByRole("heading", { name: "Projects", level: 1, exact: true }),
+	).toBeVisible();
 	const second = await office.rpc(
 		"SaveCustomer",
 		{
@@ -78,6 +84,9 @@ test("section URLs survive reload and back/forward while revisits load external 
 	).toBeVisible();
 	await page.goForward();
 	await expect(page).toHaveURL(`${office.url}/projects`);
+	await expect(
+		page.getByRole("heading", { name: "Projects", level: 1, exact: true }),
+	).toBeVisible();
 	await page.goBack();
 	await expect(page).toHaveURL(`${office.url}/customers`);
 	await expect(

@@ -614,17 +614,135 @@ test("Approved office screens retain layout and SVG icons", async ({
 		.getByRole("button", { name: "Close member details", exact: true })
 		.click();
 
+	await page.goto("/reports");
+	await expect(
+		page.getByRole("region", { name: "Report library", exact: true }),
+	).toBeVisible();
+	await ready(page);
+	await expect(
+		page.getByRole("region", { name: "Report library", exact: true }),
+	).toHaveScreenshot("report-list.png");
+	await page
+		.getByRole("button", {
+			name: `Open report: ${report.title}`,
+			exact: true,
+		})
+		.click();
+	const reportReader = page.locator(".report-reader");
+	await expect(
+		reportReader.getByRole("heading", { name: report.title }),
+	).toBeVisible();
+	await expect(
+		reportReader.getByRole("button", { name: "Edit report", exact: true }),
+	).toBeVisible();
+	await ready(page);
+	await expect(
+		page.getByRole("dialog", { name: report.title, exact: true }),
+	).toHaveScreenshot("report-detail.png", {
+		stylePath: resolve(__dirname, "component-screenshot.css"),
+	});
+	await reportReader
+		.getByRole("button", { name: "Edit report", exact: true })
+		.click();
+	const reportEditor = page.getByRole("dialog", {
+		name: "Edit report",
+		exact: true,
+	});
+	await expect(
+		reportEditor.getByRole("form", { name: "Report editor" }),
+	).toBeVisible();
+	await ready(page);
+	await expect(reportEditor).toHaveScreenshot("report-editor.png", {
+		stylePath: resolve(__dirname, "component-screenshot.css"),
+	});
+	await reportEditor
+		.getByRole("button", { name: "Close", exact: true })
+		.click();
+	await expect(reportEditor).toHaveCount(0);
+	await expect(
+		page.getByRole("dialog", { name: "Unsaved report changes", exact: true }),
+	).toHaveCount(0);
+
+	await page.goto("/files");
+	const fileList = page.locator(".files-workspace");
+	await expect(
+		page.getByRole("button", {
+			name: "Open file: Sample launch artwork.png",
+			exact: true,
+		}),
+	).toBeVisible();
+	await ready(page);
+	await expect(fileList).toHaveScreenshot("files-list.png", {
+		stylePath: resolve(__dirname, "component-screenshot.css"),
+	});
+	await page
+		.getByRole("button", {
+			name: "Open file: Sample launch artwork.png",
+			exact: true,
+		})
+		.click();
+	const fileDetail = page.getByRole("article", {
+		name: "Sample launch artwork.png",
+		exact: true,
+	});
+	await expect(fileDetail).toBeVisible();
+	await expect(
+		fileDetail.getByRole("img", {
+			name: "Sample launch artwork.png",
+			exact: true,
+		}),
+	).toHaveJSProperty("naturalWidth", 320);
+	await ready(page);
+	await expect(fileDetail).toHaveScreenshot("file-detail.png", {
+		stylePath: resolve(__dirname, "component-screenshot.css"),
+	});
+	await fileDetail.getByRole("button", { name: "Close", exact: true }).click();
+	await expect(fileDetail).toHaveCount(0);
+	await page.getByRole("button", { name: "Upload files", exact: true }).click();
+	const fileUpload = page.getByRole("dialog", {
+		name: "Upload file",
+		exact: true,
+	});
+	await fileUpload.getByLabel("Upload a file", { exact: true }).setInputFiles({
+		name: "Sample visual upload.png",
+		mimeType: "image/png",
+		buffer: png,
+	});
+	await expect(
+		fileUpload.getByRole("button", { name: "Upload file", exact: true }),
+	).toBeVisible();
+	await ready(page);
+	await expect(fileUpload).toHaveScreenshot("file-upload.png", {
+		stylePath: resolve(__dirname, "component-screenshot.css"),
+	});
+	await fileUpload
+		.getByRole("button", { name: "Close upload", exact: true })
+		.click();
+	await expect(fileUpload).toHaveCount(0);
+
 	await page.goto(`/reports?sourceKind=report&sourceId=${report.id}`);
 	await expect(
 		page
 			.getByRole("region", { name: "Report review", exact: true })
 			.getByText("pending", { exact: true }),
 	).toBeVisible();
+	await page
+		.getByRole("region", { name: "Report review", exact: true })
+		.getByRole("button", { name: "Cancel review request", exact: true })
+		.scrollIntoViewIfNeeded();
+	const requestReview = page.getByRole("button", {
+		name: `Request review of revision ${report.revision}`,
+		exact: true,
+	});
+	await requestReview.scrollIntoViewIfNeeded();
+	await expect(requestReview).toBeInViewport({ ratio: 1 });
 	await ready(page);
-	await expect(page.locator(".report-reader")).toHaveScreenshot(
-		"report-review.png",
-		{ stylePath: resolve(__dirname, "component-screenshot.css") },
-	);
+	// Capture the actual scroll pane: the full article extends beyond its viewport.
+	await expect(
+		page.getByRole("dialog", { name: report.title, exact: true }),
+	).toHaveScreenshot("report-review.png", {
+		stylePath: resolve(__dirname, "component-screenshot.css"),
+	});
 
 	await page.goto("/files");
 	await page.getByRole("tab", { name: "Gallery", exact: true }).click();

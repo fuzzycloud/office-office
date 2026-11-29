@@ -64,6 +64,24 @@ Project records own multiple named boards with custom columns. Tasks reference a
 
 Research reports use dedicated list/detail/save RPCs so opening the workspace does not load every full report body. Lists return paginated metadata with body omitted. Saves run through the same kathputli actor and transactional katha event path as other records. Each report records server-owned authorship, timestamps and a monotonically increasing revision. Updates require the current expected revision; a recurring edition is a new report sharing a topic and period label. Source URLs accept HTTP/HTTPS only and are stored without fetching external content. Report access follows the same live role checks as other modules. Draft/published statuses are editorial states, not separate ACLs or approvals. Analytics and campaign-data ingestion remain deferred. See [research reports](reports.md).
 
+The report workspace lives in `apps/web/src/reports/`, with separate list,
+reader, editor, review controllers and pure draft/validation modules. Optional
+topic/period grouping orders metadata globally before pagination. The focused,
+bodyless `GetReportReviewContext` read shares stable actor-ID eligibility rules
+with review requests; display names never identify the editor. It reports the
+selected and latest revisions without appending events or granting authority.
+Writes still revalidate current roles, revisions and reviewer eligibility.
+Existing request-ID replay follows live authorization and precedes fresh
+eligibility checks, so a lost response can be confirmed without creating a new
+request against another revision.
+
+`apps/web/src/files/` owns the file list/gallery workspace and contextual
+attachment dialogs. Shared authenticated image rendering remains in
+`FileImages.tsx`; the existing profile upload control remains in `Files.tsx`.
+File metadata filters and source selection use validated route search state.
+Attachment bytes, profile policy and event-history retention keep their existing
+server boundaries.
+
 Member profiles include optional bio and avatar URL fields. Admins edit team profiles through `SaveMember`; authenticated users can update only their own bio/picture through `SaveProfile` (including Viewers). The self-profile command clones the current member, changes those fields only, and commits the ordinary member event, preserving role, status, kind and credentials. Images can be browser-loaded HTTPS URLs with no-referrer or private uploaded file references. Private images are downloaded with the current session and rendered from browser blob URLs; initials remain the fallback. There is no server-side fetch of external avatar URLs. Limits and compatibility are documented in [profiles](profiles.md).
 
 ## File storage

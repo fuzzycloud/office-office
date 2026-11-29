@@ -37,6 +37,7 @@ service OfficeService {
   rpc UpdateNotification(UpdateNotificationRequest) returns (UpdateNotificationResponse);
   rpc ListReports(ListReportsRequest) returns (ListReportsResponse);
   rpc GetReport(GetReportRequest) returns (GetReportResponse);
+  rpc GetReportReviewContext(GetReportReviewContextRequest) returns (GetReportReviewContextResponse);
   rpc SaveReport(SaveReportRequest) returns (SaveReportResponse);
   rpc RequestReportReview(RequestReportReviewRequest) returns (RequestReportReviewResponse);
   rpc DecideReportReview(DecideReportReviewRequest) returns (DecideReportReviewResponse);
@@ -97,10 +98,21 @@ message SaveTaskRequest { Task task = 1; }
 message SaveTaskResponse { Task task = 1; }
 message GetTaskRequest { string id = 1; }
 message GetTaskResponse { Task task = 1; }
-message ListReportsRequest { string query = 1; string status = 2; string project_id = 3; uint32 page_size = 4; uint32 offset = 5; }
+// Group ordering applies before pagination; empty keeps the recent-first order.
+message ListReportsRequest { string query = 1; string status = 2; string project_id = 3; uint32 page_size = 4; uint32 offset = 5; string group_by = 6; }
 message ListReportsResponse { repeated Report reports = 1; uint32 total_count = 2; uint32 next_offset = 3; }
 message GetReportRequest { string id = 1; uint32 revision = 2; }
 message GetReportResponse { Report report = 1; }
+// Zero selects the current revision. This read returns no report body.
+message GetReportReviewContextRequest { string report_id = 1; uint32 report_revision = 2; }
+message GetReportReviewContextResponse {
+  string report_id = 1;
+  uint32 report_revision = 2;
+  uint32 latest_revision = 3;
+  bool can_request_review = 4;
+  repeated string eligible_reviewer_ids = 5;
+  string unavailable_reason = 6;
+}
 message SaveReportRequest { Report report = 1; uint32 expected_revision = 2; }
 message SaveReportResponse { Report report = 1; }
 message ListAgentKeysRequest {}

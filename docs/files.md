@@ -2,6 +2,14 @@
 
 Office Office stores file bytes in a private S3-compatible bucket and metadata in the ordinary event log. The Files page lists attachments for Projects and Reports and includes an image gallery; an optional record ID links a file to one existing project or report. Settings supports an uploaded profile picture. Empty attachment record IDs mean a module-wide file. These links use current module permissions; they do **not** implement project/client isolation.
 
+## Files workflow
+
+The **Files** view lists metadata for the selected category, with optional filename/uploader search and project filtering. The **Gallery** view searches PNG, JPEG and WebP images and filters by category or project. View, search, category, project and selected source are represented in the `/files` URL, so a direct link can reopen a selected file. On desktop its details appear beside the list; on narrow screens they appear in a modal. A requested historical file revision is not a historical byte snapshot: the current metadata and bytes are shown with a notice when the URL revision differs.
+
+For project and report attachments, choose **Upload files** to open the upload form, select a file and submit it. The form keeps a project association when one is selected. It accepts one attachment up to 10 MiB; profile pictures use the separate Settings or Team profile flows. Uploads are unavailable until private storage is configured and are limited by the current role's module write permission.
+
+Deletion requires confirmation and uses the file's observed revision. If another write changes the record first, the stale delete is rejected and the user can refresh before retrying. A confirmed delete hides the file from ordinary lists and authenticated downloads, but preserves its metadata history. It does not promise that object bytes have been erased; profile deletion also clears current avatar references according to the profile policy below.
+
 ## Gallery
 
 Open **Files → Gallery** for a contact sheet of PNG, JPEG and WebP images across projects, reports and profile pictures. Search filenames or uploaders and filter by category or project. Thumbnails load near the visible viewport; opening an image loads a larger preview. Download keeps the original file, and deletion uses the same revision and role checks as the file list. SVG, GIF and non-image documents remain in Files and are not rendered as gallery images. A file with an image MIME label but invalid image bytes shows an unavailable preview rather than active content.
