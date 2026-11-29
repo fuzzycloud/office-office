@@ -46,6 +46,7 @@ export const {
 	getBoard,
 	listReports,
 	getReport,
+	getReportReviewContext,
 	saveReport,
 	listReportReviews,
 	requestReportReview,

@@ -482,6 +482,11 @@ enum Command {
         ListReportReviewsRequest,
         oneshot::Sender<Result<ListReportReviewsResponse, ConnectError>>,
     ),
+    GetReportReviewContext(
+        String,
+        GetReportReviewContextRequest,
+        oneshot::Sender<Result<GetReportReviewContextResponse, ConnectError>>,
+    ),
     GetNotification(
         String,
         String,
@@ -1931,6 +1936,11 @@ impl WorkspaceActor {
         if !request.status.is_empty() {
             allowed(&request.status, &["draft", "published"], "report status")?;
         }
+        allowed(
+            &request.group_by,
+            &["", "topic", "period"],
+            "report grouping",
+        )?;
         let query = request.query.trim().to_lowercase();
         let mut reports: Vec<_> = self
             .state
@@ -1947,10 +1957,20 @@ impl WorkspaceActor {
             })
             .cloned()
             .collect();
-        reports.sort_by(|a, b| {
-            b.updated_at
-                .cmp(&a.updated_at)
-                .then_with(|| a.id.cmp(&b.id))
+        // Group the complete result before slicing pages. Blank groups come last;
+        // the original recent-first order remains stable within each group.
+        reports.sort_by_cached_key(|report| {
+            let group = match request.group_by.as_str() {
+                "topic" => report.topic.trim().to_lowercase(),
+                "period" => report.period.trim().to_lowercase(),
+                _ => String::new(),
+            };
+            (
+                group.is_empty(),
+                group,
+                std::cmp::Reverse(report.updated_at),
+                report.id.clone(),
+            )
         });
         let total_count = reports.len() as u32;
         let page_size = if request.page_size == 0 {
@@ -2498,6 +2518,12 @@ impl Actor for WorkspaceActor {
                         .and_then(|actor| self.list_report_reviews_as(&actor, request)),
                 );
             }
+            Command::GetReportReviewContext(token, request, tx) => {
+                let _ = tx.send(
+                    self.user(&token)
+                        .and_then(|actor| self.report_review_context_as(&actor, request)),
+                );
+            }
             Command::Bootstrap(v, tx) => {
                 let before = self.snapshot();
                 let result = self.bootstrap(v).await;
@@ -2986,6 +3012,14 @@ impl OfficePreviewService {
         self.ask(|tx| Command::ListReportReviews(token.into(), request, tx))
             .await
     }
+    pub async fn get_report_review_context(
+        &self,
+        token: &str,
+        request: GetReportReviewContextRequest,
+    ) -> Result<GetReportReviewContextResponse, ConnectError> {
+        self.ask(|tx| Command::GetReportReviewContext(token.into(), request, tx))
+            .await
+    }
     pub async fn save_project_message(
         &self,
         token: &str,
@@ -3412,6 +3446,21 @@ impl OfficeService for OfficePreviewService {
                 .await?,
         )
     }
+    async fn get_report_review_context<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, GetReportReviewContextRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<GetReportReviewContextResponse> + Send + use<'a>>
+    {
+        Response::ok(
+            OfficePreviewService::get_report_review_context(
+                self,
+                &bearer(&ctx)?,
+                req.to_owned_message(),
+            )
+            .await?,
+        )
+    }
     async fn save_project_message<'a>(
         &'a self,
         ctx: RequestContext,
@@ -3597,6 +3646,53 @@ impl OfficeService for OfficePreviewService {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn review_context_preserves_legacy_first_revision_without_trusting_later_missing_provenance() {
+        let mut actor = WorkspaceActor::new();
+        let admin = Principal {
+            member: Member {
+                id: "requester".into(),
+                role: "admin".into(),
+                status: "active".into(),
+                ..Default::default()
+            },
+        };
+        actor.state.members = vec![
+            admin.member.clone(),
+            Member {
+                id: "candidate".into(),
+                role: "member".into(),
+                status: "active".into(),
+                ..Default::default()
+            },
+        ];
+        actor.state.reports = vec![Report {
+            id: "legacy".into(),
+            revision: 1,
+            author_id: admin.id.clone(),
+            ..Default::default()
+        }];
+        let request = GetReportReviewContextRequest {
+            report_id: "legacy".into(),
+            ..Default::default()
+        };
+        let first = actor
+            .report_review_context_as(&admin, request.clone())
+            .unwrap();
+        assert!(first.can_request_review);
+        assert_eq!(first.eligible_reviewer_ids, ["candidate"]);
+        actor.state.reports[0].revision = 2;
+        let later = actor.report_review_context_as(&admin, request).unwrap();
+        assert!(!later.can_request_review);
+        assert!(later.eligible_reviewer_ids.is_empty());
+        assert!(later.unavailable_reason.contains("Save the report"));
+        assert!(actor.state.feed_entries.is_empty());
+        assert!(
+            actor.log.is_empty(),
+            "metadata reads must not repair or write legacy state"
+        );
+    }
 
     #[test]
     fn human_sessions_last_seven_days_and_ai_sessions_fifteen_minutes() {

@@ -42,9 +42,7 @@ test("research creation, editing and recurring editions retain sources and rende
 		.getByLabel("Source URL", { exact: true })
 		.fill("https://example.test/research");
 	await editor.getByRole("button", { name: "Add source", exact: true }).click();
-	await editor
-		.getByRole("button", { name: "Save report", exact: true })
-		.click();
+	await page.getByRole("button", { name: "Save report", exact: true }).click();
 	await expect(editor).not.toBeVisible();
 	await expect(
 		page.getByRole("heading", {
@@ -73,12 +71,12 @@ test("research creation, editing and recurring editions retain sources and rende
 	await editor
 		.getByLabel("Short summary", { exact: true })
 		.fill("Reviewed first edition.");
-	await editor
-		.getByRole("button", { name: "Save report", exact: true })
-		.click();
+	await page.getByRole("button", { name: "Save report", exact: true }).click();
 	await expect(editor).not.toBeVisible();
 	await expect(
-		page.getByText("Reviewed first edition.", { exact: true }),
+		page
+			.locator(".report-reader")
+			.getByText("Reviewed first edition.", { exact: true }),
 	).toBeVisible();
 	await page.getByRole("button", { name: "New edition", exact: true }).click();
 	await editor
@@ -91,9 +89,7 @@ test("research creation, editing and recurring editions retain sources and rende
 	await editor
 		.getByLabel("Report content", { exact: true })
 		.fill("New observations for the following week.");
-	await editor
-		.getByRole("button", { name: "Save report", exact: true })
-		.click();
+	await page.getByRole("button", { name: "Save report", exact: true }).click();
 	await expect(editor).not.toBeVisible();
 	await page.getByLabel("Search reports", { exact: true }).fill("2026-W42");
 	await expect(page.locator(".report-list-item")).toHaveCount(1);
@@ -163,12 +159,12 @@ test("stale research saves fail through RPC and UI while retaining the local dra
 	);
 	expect(denied.status()).toBe(409);
 	expect((await denied.json()).code).toBe("aborted");
-	await editor
-		.getByRole("button", { name: "Save report", exact: true })
-		.click();
-	await expect(editor.getByRole("alert")).toContainText(
-		"Your draft is still here",
-	);
+	await page.getByRole("button", { name: "Save report", exact: true }).click();
+	await expect(
+		page
+			.getByRole("dialog", { name: "Edit report", exact: true })
+			.getByRole("alert"),
+	).toContainText("Your draft is still here");
 	await expect(
 		editor.getByLabel("Report content", { exact: true }),
 	).toHaveValue("Unsaved local research draft");
@@ -177,7 +173,8 @@ test("stale research saves fail through RPC and UI while retaining the local dra
 	).json();
 	expect(current.report.body).toBe("Latest research from another writer");
 	expect(current.report.revision).toBe(original.revision + 1);
-	await editor
+	await page
+		.getByRole("dialog", { name: "Edit report", exact: true })
 		.getByRole("button", {
 			name: "Reload report and discard draft",
 			exact: true,
@@ -239,7 +236,9 @@ test("viewer cannot edit reports and a role change grants report writing immedia
 	await page.getByRole("link", { name: "Reports", exact: true }).click();
 	await page.getByRole("button", { name: new RegExp(report.title) }).click();
 	await expect(
-		page.getByRole("heading", { name: report.title, exact: true, level: 3 }),
+		page
+			.locator(".report-reader-header")
+			.getByRole("heading", { name: report.title, exact: true }),
 	).toBeVisible();
 	await expect(page.getByRole("button", { name: /New report/ })).toHaveCount(0);
 	await expect(

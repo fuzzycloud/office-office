@@ -23,7 +23,7 @@ test("Files has a reloadable URL and explains unconfigured private storage", asy
 		page.getByText(/File storage is not configured yet/),
 	).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Upload file", exact: true }),
+		page.getByRole("button", { name: "Upload files", exact: true }),
 	).toHaveCount(0);
 	await expect(
 		page.getByRole("heading", { name: "No files here yet" }),
@@ -83,7 +83,7 @@ test("Files UI sends authenticated bytes, downloads and deletes; route revisits 
 			await route.fulfill({
 				json: {
 					storageConfigured: true,
-					files: files.filter((file) => file.module === module),
+					files: files.filter((file) => !module || file.module === module),
 				},
 			});
 		},
@@ -121,8 +121,20 @@ test("Files UI sends authenticated bytes, downloads and deletes; route revisits 
 				id: "file-browser-contract",
 				expectedRevision: 1,
 			});
+			const request = route.request().postDataJSON();
+			const deletedFile = files.find((file) => file.id === request.id);
+			expect(deletedFile).toBeDefined();
 			files = files.filter((file) => file.id !== "file-browser-contract");
-			await route.fulfill({ json: {} });
+			await route.fulfill({
+				json: {
+					file: {
+						...deletedFile,
+						id: request.id,
+						deleted: true,
+						revision: request.expectedRevision + 1,
+					},
+				},
+			});
 		},
 	);
 	await page.addInitScript(
@@ -130,6 +142,7 @@ test("Files UI sends authenticated bytes, downloads and deletes; route revisits 
 		token,
 	);
 	await page.goto("/files");
+	await page.getByRole("button", { name: "Upload files", exact: true }).click();
 	await page.getByLabel("Upload a file", { exact: true }).setInputFiles({
 		name: "research.txt",
 		mimeType: "text/plain",
@@ -143,6 +156,10 @@ test("Files UI sends authenticated bytes, downloads and deletes; route revisits 
 	expect(download.suggestedFilename()).toBe("research.txt");
 	expect(await readFile((await download.path()) || "", "utf8")).toBe(content);
 	await page.getByRole("link", { name: "Settings", exact: true }).click();
+	await expect(page).toHaveURL(`${office.url}/settings`);
+	await expect(
+		page.getByRole("heading", { name: "Settings", exact: true, level: 1 }),
+	).toBeVisible();
 	const requestsBeforeReturn = listRequests;
 	files.push({
 		id: "external-file",
@@ -161,10 +178,14 @@ test("Files UI sends authenticated bytes, downloads and deletes; route revisits 
 	expect(listRequests).toBeGreaterThan(requestsBeforeReturn);
 	const row = page.getByRole("listitem").filter({ hasText: "research.txt" });
 	await row.getByRole("button", { name: "Delete", exact: true }).click();
+	const detail = page.getByRole("dialog", {
+		name: "research.txt",
+		exact: true,
+	});
 	await expect(
-		row.getByRole("button", { name: "Confirm delete", exact: true }),
+		detail.getByRole("button", { name: "Confirm delete", exact: true }),
 	).toBeVisible();
-	await row
+	await detail
 		.getByRole("button", { name: "Confirm delete", exact: true })
 		.click();
 	await expect(page.getByText("research.txt", { exact: true })).toHaveCount(0);
@@ -181,7 +202,7 @@ test("Files UI sends authenticated bytes, downloads and deletes; route revisits 
 		page.getByText("Added while away.pdf", { exact: true }),
 	).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Upload file", exact: true }),
+		page.getByRole("button", { name: "Upload files", exact: true }),
 	).toHaveCount(0);
 	await expect(
 		page.getByRole("button", { name: "Delete", exact: true }),

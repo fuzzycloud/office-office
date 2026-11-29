@@ -7,6 +7,7 @@ export default defineConfig({
 		"project-search.spec.ts",
 		"attention-search.spec.ts",
 		"record-search.spec.ts",
+		"report-client.spec.ts",
 	],
 	fullyParallel: true,
 	workers: 1,

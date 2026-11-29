@@ -417,7 +417,13 @@ test("conversation and review writes preserve their receipt envelopes", async ()
 				requestReportReview: (req) => ({
 					reviews: req.reviewerIds.map((reviewerId) => ({
 						id: reviewerId,
+						reportId: req.reportId,
 						reportRevision: req.reportRevision,
+						reviewerId,
+						status: "pending",
+						revision: 1,
+						requestId: req.requestId,
+						note: req.note,
 					})),
 				}),
 			}),
@@ -466,8 +472,20 @@ test("conversation and review writes preserve their receipt envelopes", async ()
 		),
 	).toMatchObject({
 		reviews: [
-			{ id: "reviewer-1", reportRevision: 3 },
-			{ id: "reviewer-2", reportRevision: 3 },
+			{
+				id: "reviewer-1",
+				reportRevision: 3,
+				revision: 1,
+				requestId: "request-1",
+				note: "Please check",
+			},
+			{
+				id: "reviewer-2",
+				reportRevision: 3,
+				revision: 1,
+				requestId: "request-1",
+				note: "Please check",
+			},
 		],
 	});
 });

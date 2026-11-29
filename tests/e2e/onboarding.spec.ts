@@ -238,6 +238,10 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 
 	await page.getByRole("link", { name: "Reports", exact: true }).click();
 	await page.getByRole("button", { name: /New report/ }).click();
+	let reportDialog = page.getByRole("dialog", {
+		name: "New report",
+		exact: true,
+	});
 	const reportEditor = page.getByRole("form", {
 		name: "Report editor",
 		exact: true,
@@ -280,7 +284,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 	await reportEditor
 		.getByRole("button", { name: "Add source", exact: true })
 		.click();
-	await reportEditor
+	await reportDialog
 		.getByRole("button", { name: "Save report", exact: true })
 		.click();
 	await expect(reportEditor).not.toBeVisible();
@@ -306,17 +310,27 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 		fullPage: true,
 	});
 	await page.getByRole("button", { name: "Edit report", exact: true }).click();
+	reportDialog = page.getByRole("dialog", {
+		name: "Edit report",
+		exact: true,
+	});
 	await reportEditor
 		.getByLabel("Short summary", { exact: true })
 		.fill("Updated sample findings.");
-	await reportEditor
+	await reportDialog
 		.getByRole("button", { name: "Save report", exact: true })
 		.click();
 	await expect(reportEditor).not.toBeVisible();
 	await expect(
-		page.getByText("Updated sample findings.", { exact: true }),
+		page
+			.locator(".report-reader")
+			.getByText("Updated sample findings.", { exact: true }),
 	).toBeVisible();
 	await page.getByRole("button", { name: "New edition", exact: true }).click();
+	reportDialog = page.getByRole("dialog", {
+		name: "New edition",
+		exact: true,
+	});
 	await reportEditor
 		.getByLabel("Report title", { exact: true })
 		.fill("Browser competitor review — next edition");
@@ -326,7 +340,7 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 	await reportEditor
 		.getByLabel("Report content", { exact: true })
 		.fill("New sample findings for a later period.");
-	await reportEditor
+	await reportDialog
 		.getByRole("button", { name: "Save report", exact: true })
 		.click();
 	await expect(reportEditor).not.toBeVisible();
@@ -456,7 +470,12 @@ test("bootstrap, onboard a viewer, and work with RPC demo records", async ({
 	await page.getByRole("link", { name: "Reports", exact: true }).click();
 	await expect(page.getByRole("button", { name: /New report/ })).toHaveCount(0);
 	await page
-		.getByRole("button", { name: /Browser competitor review.*2026-W42/ })
+		.locator(".reports-list-row")
+		.filter({ hasText: "2026-W42" })
+		.getByRole("button", {
+			name: "Open report: Browser competitor review",
+			exact: true,
+		})
 		.click();
 	await expect(
 		page.getByRole("heading", {

@@ -460,13 +460,20 @@ test("Report reviewer decides a specific revision and editing does not approve t
 	await editor
 		.getByLabel("Short summary", { exact: true })
 		.fill("Updated after review");
-	await editor
-		.getByRole("button", { name: "Save report", exact: true })
-		.click();
+	await page.getByRole("button", { name: "Save report", exact: true }).click();
 	await expect(
-		review.getByText(`Revision ${report.revision} (earlier revision)`, {
-			exact: true,
-		}),
+		review
+			.getByRole("listitem")
+			.filter({ hasText: "approved" })
+			.getByRole("link", {
+				name: `Open revision ${report.revision}`,
+				exact: true,
+			}),
+	).toBeVisible();
+	await expect(
+		page
+			.locator(".report-reader-header")
+			.getByText(new RegExp(`Revision ${report.revision + 1}$`)),
 	).toBeVisible();
 	const reviews = await (
 		await office.rpc("ListReportReviews", { reportId: report.id }, token)
