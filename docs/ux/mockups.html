@@ -1,0 +1,1277 @@
+<!doctype html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <title>Office Office — workspace design diagrams</title>
+    <style>
+      :root {
+        font-family:
+          "Noto Sans",
+          "Noto Sans Display",
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        color: #202126;
+        background: #f7f8fa;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        --surface: #fff;
+        --quiet: #f7f8fa;
+        --ink: #202126;
+        --muted: #656a73;
+        --line: #e6e8eb;
+        --primary: #5653df;
+        --soft: #f0efff;
+        --radius: 6px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        line-height: 1.45;
+      }
+      .intro {
+        max-width: 1420px;
+        margin: 0 auto 18px;
+      }
+      .intro h1 {
+        font-size: 23px;
+        margin: 0 0 5px;
+      }
+      .intro p {
+        font-size: 14px;
+        color: var(--muted);
+        margin: 0 0 14px;
+      }
+      .anchors {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .anchors a {
+        padding: 7px 11px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: white;
+        color: var(--ink);
+        text-decoration: none;
+        font-size: 13px;
+      }
+      .anchors a:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+      }
+      :focus-visible {
+        outline: 3px solid #817eff;
+        outline-offset: 2px;
+      }
+      figure {
+        max-width: 1420px;
+        margin: 18px auto 28px;
+      }
+      .mock-shell {
+        min-height: 640px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 224px minmax(0, 1fr);
+        box-shadow: 0 2px 8px #2021260a;
+      }
+      .mobile-menu {
+        display: none;
+        min-height: 30px;
+        align-items: center;
+        padding: 0 9px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        color: var(--ink);
+        font-size: 12px;
+      }
+      .sidebar {
+        background: #fbfbfc;
+        border-right: 1px solid var(--line);
+        padding: 14px 10px;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 15px;
+        padding: 2px 10px 17px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .brand-mark {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: var(--primary);
+        color: white;
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+      }
+      .workspace {
+        margin: 0 4px 14px;
+        padding: 8px 9px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+      }
+      .nav {
+        display: grid;
+        gap: 3px;
+      }
+      .nav a {
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 10px;
+        border-radius: 6px;
+        text-decoration: none;
+        color: #3c3e45;
+        font-size: 13px;
+      }
+      .nav a svg {
+        width: 16px;
+        height: 16px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.7;
+      }
+      .nav a.active {
+        background: #eeedff;
+        color: var(--primary);
+        font-weight: 600;
+      }
+      .nav a.active svg {
+        stroke: var(--primary);
+      }
+      .nav-foot {
+        margin-top: auto;
+      }
+      .main {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .topbar {
+        height: 48px;
+        flex: none;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 20px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .topleft {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .avatar {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: #ececf0;
+        color: #555862;
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+      }
+      .content {
+        padding: 22px 24px;
+        min-width: 0;
+        flex: 1;
+      }
+      .section-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 17px;
+      }
+      .section-head h2 {
+        font-size: 21px;
+        line-height: 1.25;
+        margin: 0;
+        font-weight: 700;
+      }
+      .subtle {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .btn {
+        min-height: 34px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: white;
+        color: var(--ink);
+        padding: 0 11px;
+        font: inherit;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .btn.primary {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+        font-weight: 600;
+      }
+      .btn.label {
+        color: var(--muted);
+        background: #fff;
+      }
+      .toolbar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 0 0 12px;
+      }
+      .search,
+      .select {
+        height: 34px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 0 10px;
+        color: #727680;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        background: white;
+      }
+      .search {
+        min-width: 230px;
+        flex: 1;
+        max-width: 360px;
+      }
+      .search:before {
+        content: "⌕";
+        font-size: 18px;
+        margin-right: 8px;
+        color: #777;
+      }
+      .table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .table th {
+        height: 34px;
+        text-align: left;
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 11px;
+        border-bottom: 1px solid var(--line);
+        padding: 0 9px;
+      }
+      .table td {
+        height: 46px;
+        border-bottom: 1px solid #eff0f2;
+        padding: 0 9px;
+        vertical-align: middle;
+      }
+      .table .title {
+        font-weight: 600;
+      }
+      .placeholder {
+        color: #656a73;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        padding: 3px 8px;
+        color: #555a64;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .pill.purple {
+        color: var(--primary);
+        background: #f5f4ff;
+        border-color: #e6e4ff;
+      }
+      .dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #8a8797;
+        margin-right: 6px;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(190px, 1fr));
+        gap: 12px;
+        height: 490px;
+        overflow: auto;
+        padding-bottom: 8px;
+      }
+      .column {
+        min-width: 0;
+        background: #f8f9fb;
+        border: 1px solid #eceef1;
+        border-radius: 8px;
+        padding: 10px;
+      }
+      .col-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 3px 2px 10px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .col-label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .col-count {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .task-card {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 11px;
+        margin-bottom: 8px;
+        min-height: 88px;
+      }
+      .task-card strong {
+        font-size: 12px;
+        display: block;
+        margin-bottom: 12px;
+      }
+      .card-meta {
+        display: flex;
+        justify-content: space-between;
+        gap: 7px;
+        align-items: center;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .mini-avatar {
+        height: 21px;
+        width: 21px;
+        border-radius: 50%;
+        background: #ececf0;
+        display: inline-grid;
+        place-items: center;
+        color: #595d67;
+        font-size: 10px;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: minmax(300px, 1fr) minmax(340px, 42%);
+        min-height: 510px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .list-pane {
+        min-width: 0;
+        background: white;
+      }
+      .list-pane .table th:first-child,
+      .list-pane .table td:first-child {
+        padding-left: 14px;
+      }
+      .detail-pane {
+        border-left: 1px solid var(--line);
+        padding: 18px 20px;
+        min-width: 0;
+        background: white;
+      }
+      .detail-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .detail-top h3 {
+        font-size: 17px;
+        margin: 0;
+        font-weight: 700;
+      }
+      .detail-pane h4 {
+        font-size: 12px;
+        margin: 21px 0 7px;
+      }
+      .detail-pane p {
+        font-size: 13px;
+        color: #464951;
+        margin: 0;
+        line-height: 1.65;
+      }
+      .field-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px 14px;
+        margin-top: 19px;
+      }
+      .field label {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+        margin-bottom: 4px;
+      }
+      .field span {
+        font-size: 12px;
+      }
+      .note {
+        border-left: 2px solid #d7d5ff;
+        background: #fafaff;
+        padding: 10px 12px;
+        margin-top: 18px;
+        font-size: 12px;
+        line-height: 1.55;
+      }
+      .listrow-selected {
+        background: #f8f7ff;
+      }
+      .inbox-layout {
+        display: grid;
+        grid-template-columns: minmax(270px, 38%) minmax(0, 1fr);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+        min-height: 500px;
+      }
+      .inbox-list {
+        border-right: 1px solid var(--line);
+        min-width: 0;
+      }
+      .inbox-item {
+        padding: 13px 14px;
+        border-bottom: 1px solid #eff0f2;
+        min-height: 75px;
+      }
+      .inbox-item.selected {
+        background: #f8f7ff;
+        border-left: 3px solid var(--primary);
+        padding-left: 11px;
+      }
+      .inbox-item strong {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 5px;
+      }
+      .inbox-item small {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .unread {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--primary);
+        margin-right: 6px;
+      }
+      .request-detail {
+        padding: 22px 24px;
+      }
+      .request-detail h3 {
+        font-size: 17px;
+        margin: 0 0 7px;
+      }
+      .request-detail .meta {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .request-detail p {
+        font-size: 13px;
+        max-width: 65ch;
+        line-height: 1.65;
+      }
+      .intent {
+        border: 1px solid #dcdafe;
+        background: #fafaff;
+        border-radius: 6px;
+        padding: 11px 13px;
+        font-size: 12px;
+        margin: 18px 0;
+      }
+      .intent strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .reply-box {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        min-height: 76px;
+        padding: 11px;
+        color: #858992;
+        font-size: 12px;
+      }
+      .reply-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 9px;
+      }
+      .figure-cap {
+        font-size: 12px;
+        color: var(--muted);
+        padding: 9px 3px 0;
+      }
+      .illustration {
+        color: #777b84;
+        font-size: 11px;
+      }
+      @media (max-width: 1100px) {
+        body {
+          padding: 12px;
+        }
+        .mock-shell {
+          grid-template-columns: 1fr;
+          min-height: 0;
+        }
+        .mobile-menu {
+          display: inline-flex;
+        }
+        .sidebar {
+          display: none;
+        }
+        .brand {
+          display: none;
+        }
+        .workspace {
+          display: none;
+        }
+        .nav {
+          display: flex;
+          gap: 4px;
+          overflow: auto;
+          scrollbar-width: none;
+        }
+        .nav a {
+          flex: 0 0 auto;
+          min-height: 42px;
+          padding: 0 10px;
+        }
+        .nav a svg {
+          display: none;
+        }
+        .nav-foot {
+          margin: 0;
+        }
+        .main {
+          min-height: 620px;
+        }
+        .content {
+          padding: 16px;
+        }
+        .topbar {
+          padding: 0 14px;
+        }
+        .columns {
+          grid-template-columns: repeat(4, minmax(220px, 1fr));
+          height: 480px;
+          overscroll-behavior-x: contain;
+        }
+        .split {
+          display: block;
+        }
+        .split .list-pane,
+        .inbox-list {
+          display: none;
+        }
+        .detail-pane {
+          border-left: 0;
+        }
+        .inbox-layout {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .topbar .illustration {
+          display: none;
+        }
+        .mobile-menu {
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+      }
+      @media (max-width: 600px) {
+        .section-head {
+          align-items: flex-start;
+          flex-wrap: wrap;
+        }
+        .section-head h2 {
+          font-size: 19px;
+        }
+        .section-head .actions {
+          gap: 5px;
+          flex-wrap: wrap;
+        }
+        .btn {
+          padding: 0 8px;
+          min-height: 44px;
+          display: inline-flex;
+          align-items: center;
+        }
+        .toolbar {
+          gap: 6px;
+        }
+        .search {
+          min-width: 100%;
+          max-width: none;
+        }
+        .table th:nth-child(3),
+        .table td:nth-child(3) {
+          display: none;
+        }
+        .table td {
+          height: 48px;
+          padding: 0 7px;
+        }
+        .table th {
+          padding: 0 7px;
+        }
+        .split {
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+        }
+        .list-pane {
+          max-height: 225px;
+          overflow: auto;
+        }
+        .detail-pane {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+          min-height: 350px;
+        }
+        .inbox-layout {
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+        }
+        .inbox-list {
+          display: none;
+        }
+        .inbox-item {
+          flex: 0 0 230px;
+        }
+        .request-detail {
+          padding: 17px;
+        }
+        .topbar {
+          height: 48px;
+        }
+        .columns {
+          grid-template-columns: repeat(4, minmax(240px, 1fr));
+          height: 430px;
+        }
+        .mock-shell {
+          overflow: hidden;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="intro">
+      <h1>Office Office workspace · design diagrams</h1>
+      <p>
+        <strong>
+          Design diagrams only. Placeholders describe structure; no office
+          records are shown.
+        </strong>
+        Controls are illustrative and inert. Use the anchors to inspect each
+        screen.
+      </p>
+      <nav aria-label="Mockup sections" class="anchors">
+        <a href="#shell-list"> App shell + task list </a>
+        <a href="#task-board"> Task board </a>
+        <a href="#task-detail"> Task list + detail </a>
+        <a href="#attention"> Attention inbox + request detail </a>
+      </nav>
+    </header>
+    <main>
+      <figure id="shell-list">
+        <div class="mock-shell">
+          <aside class="sidebar">
+            <div class="brand">
+              <span class="brand-mark"> O </span>
+              Office Office
+            </div>
+            <div class="workspace">
+              Workspace
+              <span aria-hidden="true"> ⌄ </span>
+            </div>
+            <nav aria-label="Workspace sections" class="nav">
+              <a href="#shell-list"> Home </a>
+              <a href="#attention"> Notifications </a>
+              <a aria-current="page" class="active" href="#task-board">
+                Projects
+              </a>
+              <a href="#shell-list"> Customers </a>
+              <a href="#shell-list"> Team </a>
+              <a href="#shell-list"> Reports </a>
+              <a href="#shell-list"> Files </a>
+              <a href="#shell-list"> Social queue </a>
+            </nav>
+            <nav aria-label="Workspace settings" class="nav nav-foot">
+              <a href="#shell-list"> Settings </a>
+            </nav>
+          </aside>
+          <div class="main">
+            <div class="topbar">
+              <div class="topleft">
+                <span class="mobile-menu">Menu · illustrative</span>Projects /
+                Project
+              </div>
+              <div class="topleft">
+                <span class="illustration"> Illustrative account menu </span>
+                <span aria-hidden="true" class="avatar"> • </span>
+              </div>
+            </div>
+            <section aria-labelledby="list-title" class="content">
+              <div class="section-head">
+                <div>
+                  <h2 id="list-title">Tasks</h2>
+                  <div class="subtle">
+                    A scannable list with the current project context kept
+                    visible.
+                  </div>
+                </div>
+                <div class="actions">
+                  <span class="btn label"> List view </span>
+                  <span class="btn"> Board view </span>
+                  <span class="btn primary"> ＋ New task </span>
+                </div>
+              </div>
+              <div class="toolbar">
+                <div aria-label="Search board tasks" class="search">
+                  Search board tasks
+                </div>
+                <div class="select">Owner</div>
+                <div class="select">Priority</div>
+                <div class="select">Status</div>
+                <span class="btn label"> Sort </span>
+              </div>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Task title</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Owner</th>
+                    <th scope="col">Due date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="title">Task title</td>
+                    <td>
+                      <span class="pill">
+                        <span class="dot"> </span>
+                        Status
+                      </span>
+                    </td>
+                    <td class="placeholder">Owner</td>
+                    <td class="placeholder">Due date</td>
+                  </tr>
+                  <tr>
+                    <td class="title">Task title</td>
+                    <td>
+                      <span class="pill purple"> Status </span>
+                    </td>
+                    <td class="placeholder">Owner</td>
+                    <td class="placeholder">Due date</td>
+                  </tr>
+                  <tr>
+                    <td class="title">Task title</td>
+                    <td>
+                      <span class="pill"> Status </span>
+                    </td>
+                    <td class="placeholder">Owner</td>
+                    <td class="placeholder">Due date</td>
+                  </tr>
+                  <tr>
+                    <td class="title">Task title</td>
+                    <td>
+                      <span class="pill"> Status </span>
+                    </td>
+                    <td class="placeholder">Owner</td>
+                    <td class="placeholder">Due date</td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+          </div>
+        </div>
+        <figcaption class="figure-cap">
+          Keep the section title, scoped filters and primary action together.
+          The 40px-plus row rhythm leaves the scan area calm and touchable.
+        </figcaption>
+      </figure>
+      <figure id="task-board">
+        <div class="mock-shell">
+          <aside class="sidebar">
+            <div class="brand">
+              <span class="brand-mark"> O </span>
+              Office Office
+            </div>
+            <div class="workspace">
+              Workspace
+              <span aria-hidden="true"> ⌄ </span>
+            </div>
+            <nav aria-label="Workspace sections" class="nav">
+              <a href="#shell-list"> Home </a>
+              <a href="#attention"> Notifications </a>
+              <a aria-current="page" class="active" href="#task-board">
+                Projects
+              </a>
+              <a href="#shell-list"> Customers </a>
+              <a href="#shell-list"> Team </a>
+              <a href="#shell-list"> Reports </a>
+              <a href="#shell-list"> Files </a>
+              <a href="#shell-list"> Social queue </a>
+            </nav>
+            <nav aria-label="Workspace settings" class="nav nav-foot">
+              <a href="#shell-list"> Settings </a>
+            </nav>
+          </aside>
+          <div class="main">
+            <div class="topbar">
+              <div class="topleft">
+                <span class="mobile-menu"> Menu · illustrative </span>
+                Projects
+                <span aria-hidden="true"> / </span>
+                Board
+              </div>
+              <span class="illustration"> Illustrative account menu　• </span>
+            </div>
+            <section aria-labelledby="board-title" class="content">
+              <div class="section-head">
+                <div>
+                  <h2 id="board-title">Project board</h2>
+                  <div class="subtle">Board title · project context</div>
+                </div>
+                <div class="actions">
+                  <span class="btn"> List view </span>
+                  <span class="btn label"> Board view </span>
+                  <span class="btn primary"> ＋ New task </span>
+                </div>
+              </div>
+              <div class="toolbar">
+                <div aria-label="Search board tasks" class="search">
+                  Search board tasks
+                </div>
+                <div class="select">Owner</div>
+                <div class="select">Priority</div>
+                <span class="btn label"> Clear filters </span>
+              </div>
+              <div aria-label="Task board columns" class="columns">
+                <section aria-label="Status column" class="column">
+                  <div class="col-head">
+                    <span class="col-label">
+                      <span class="dot"> </span>
+                      Status
+                    </span>
+                    <span class="col-count"> Column </span>
+                  </div>
+                  <article class="task-card">
+                    <strong> Task title </strong>
+                    <div class="card-meta">
+                      <span> Priority </span>
+                      <span class="mini-avatar"> • </span>
+                    </div>
+                  </article>
+                  <article class="task-card">
+                    <strong> Task title </strong>
+                    <div class="card-meta">
+                      <span> Due date </span>
+                      <span class="mini-avatar"> • </span>
+                    </div>
+                  </article>
+                  <div class="btn label" style="width: 100%; text-align: left">
+                    ＋ Add task
+                  </div>
+                </section>
+                <section aria-label="Status column" class="column">
+                  <div class="col-head">
+                    <span class="col-label">
+                      <span class="dot" style="background: #8b9aa8"> </span>
+                      Status
+                    </span>
+                    <span class="col-count"> Column </span>
+                  </div>
+                  <article class="task-card">
+                    <strong> Task title </strong>
+                    <div class="card-meta">
+                      <span> Owner </span>
+                      <span class="pill"> Priority </span>
+                    </div>
+                  </article>
+                  <div class="btn label" style="width: 100%; text-align: left">
+                    ＋ Add task
+                  </div>
+                </section>
+                <section aria-label="Status column" class="column">
+                  <div class="col-head">
+                    <span class="col-label">
+                      <span class="dot" style="background: #c7a55a"> </span>
+                      Status
+                    </span>
+                    <span class="col-count"> Column </span>
+                  </div>
+                  <article class="task-card">
+                    <strong> Task title </strong>
+                    <div class="card-meta">
+                      <span> Due date </span>
+                      <span class="mini-avatar"> • </span>
+                    </div>
+                  </article>
+                  <div class="btn label" style="width: 100%; text-align: left">
+                    ＋ Add task
+                  </div>
+                </section>
+                <section aria-label="Status column" class="column">
+                  <div class="col-head">
+                    <span class="col-label">
+                      <span class="dot" style="background: #72a28c"> </span>
+                      Status
+                    </span>
+                    <span class="col-count"> Column </span>
+                  </div>
+                  <div class="btn label" style="width: 100%; text-align: left">
+                    ＋ Add task
+                  </div>
+                </section>
+              </div>
+            </section>
+          </div>
+        </div>
+        <figcaption class="figure-cap">
+          Columns scroll within the board region on narrow screens. Every card
+          move also needs a labelled keyboard/touch action; color is not the
+          only status cue.
+        </figcaption>
+      </figure>
+      <figure id="task-detail">
+        <div class="mock-shell">
+          <aside class="sidebar">
+            <div class="brand">
+              <span class="brand-mark"> O </span>
+              Office Office
+            </div>
+            <div class="workspace">
+              Workspace
+              <span aria-hidden="true"> ⌄ </span>
+            </div>
+            <nav aria-label="Workspace sections" class="nav">
+              <a href="#shell-list"> Home </a>
+              <a href="#attention"> Notifications </a>
+              <a aria-current="page" class="active" href="#task-detail">
+                Projects
+              </a>
+              <a href="#shell-list"> Customers </a>
+              <a href="#shell-list"> Team </a>
+              <a href="#shell-list"> Reports </a>
+              <a href="#shell-list"> Files </a>
+              <a href="#shell-list"> Social queue </a>
+            </nav>
+            <nav aria-label="Workspace settings" class="nav nav-foot">
+              <a href="#shell-list"> Settings </a>
+            </nav>
+          </aside>
+          <div class="main">
+            <div class="topbar">
+              <div class="topleft">
+                <span class="mobile-menu"> Menu · illustrative </span>
+                Projects
+                <span aria-hidden="true"> / </span>
+                Project
+              </div>
+              <span class="illustration"> Illustrative account menu　• </span>
+            </div>
+            <section aria-labelledby="detail-title" class="content">
+              <div class="section-head">
+                <div>
+                  <h2 id="detail-title">Tasks</h2>
+                  <div class="subtle">Project context · Board context</div>
+                </div>
+                <div class="actions">
+                  <span class="btn"> List view </span>
+                  <span class="btn primary"> ＋ New task </span>
+                </div>
+              </div>
+              <div class="toolbar">
+                <div aria-label="Search board tasks" class="search">
+                  Search board tasks
+                </div>
+                <div class="select">Owner</div>
+                <div class="select">Priority</div>
+              </div>
+              <div class="split">
+                <div class="list-pane">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Task title</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Owner</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr class="listrow-selected">
+                        <td class="title">Task title</td>
+                        <td>
+                          <span class="pill purple"> Status </span>
+                        </td>
+                        <td class="placeholder">Owner</td>
+                      </tr>
+                      <tr>
+                        <td class="title">Task title</td>
+                        <td>
+                          <span class="pill"> Status </span>
+                        </td>
+                        <td class="placeholder">Owner</td>
+                      </tr>
+                      <tr>
+                        <td class="title">Task title</td>
+                        <td>
+                          <span class="pill"> Status </span>
+                        </td>
+                        <td class="placeholder">Owner</td>
+                      </tr>
+                      <tr>
+                        <td class="title">Task title</td>
+                        <td>
+                          <span class="pill"> Status </span>
+                        </td>
+                        <td class="placeholder">Owner</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <article aria-labelledby="task-heading" class="detail-pane">
+                  <div class="detail-top">
+                    <div>
+                      <div class="subtle" style="margin: 0 0 5px">
+                        Task details
+                      </div>
+                      <h3 id="task-heading">Task title</h3>
+                    </div>
+                    <span class="btn label"> Close detail </span>
+                  </div>
+                  <div class="field-grid">
+                    <div class="field">
+                      <label> Status </label>
+                      <span class="pill purple"> Status </span>
+                    </div>
+                    <div class="field">
+                      <label> Owner </label>
+                      <span class="placeholder"> Owner </span>
+                    </div>
+                    <div class="field">
+                      <label> Priority </label>
+                      <span class="placeholder"> Priority </span>
+                    </div>
+                    <div class="field">
+                      <label> Due date </label>
+                      <span class="placeholder"> Due date </span>
+                    </div>
+                  </div>
+                  <h4>Description</h4>
+                  <p class="placeholder">Task description</p>
+                  <div class="note">
+                    <strong> Linked work </strong>
+                    <br />
+                    <span class="placeholder">
+                      Linked report or file reference
+                    </span>
+                  </div>
+                  <h4>Discussion</h4>
+                  <div class="reply-box">Write a comment…</div>
+                  <div class="reply-actions">
+                    <span class="illustration">
+                      Mention · request response
+                    </span>
+                    <span class="btn primary"> Post comment </span>
+                  </div>
+                </article>
+              </div>
+            </section>
+          </div>
+        </div>
+        <figcaption class="figure-cap">
+          Open and close detail without clearing the scoped search, changing
+          board context or losing list position. At mobile width the detail
+          takes the content area; closing returns focus to its opener.
+        </figcaption>
+      </figure>
+      <figure id="attention">
+        <div class="mock-shell">
+          <aside class="sidebar">
+            <div class="brand">
+              <span class="brand-mark"> O </span>
+              Office Office
+            </div>
+            <div class="workspace">
+              Workspace
+              <span aria-hidden="true"> ⌄ </span>
+            </div>
+            <nav aria-label="Workspace sections" class="nav">
+              <a href="#shell-list"> Home </a>
+              <a aria-current="page" class="active" href="#attention">
+                Notifications
+              </a>
+              <a href="#task-board"> Projects </a>
+              <a href="#shell-list"> Customers </a>
+              <a href="#shell-list"> Team </a>
+              <a href="#shell-list"> Reports </a>
+              <a href="#shell-list"> Files </a>
+              <a href="#shell-list"> Social queue </a>
+            </nav>
+            <nav aria-label="Workspace settings" class="nav nav-foot">
+              <a href="#shell-list"> Settings </a>
+            </nav>
+          </aside>
+          <div class="main">
+            <div class="topbar">
+              <div class="topleft">
+                <span class="mobile-menu"> Menu · illustrative </span>
+                Notifications
+                <span aria-hidden="true"> / </span>
+                Inbox
+              </div>
+              <span class="illustration"> Illustrative account menu　• </span>
+            </div>
+            <section aria-labelledby="inbox-title" class="content">
+              <div class="section-head">
+                <div>
+                  <h2 id="inbox-title">Notifications</h2>
+                  <div class="subtle">
+                    Unread and unresolved are separate states.
+                  </div>
+                </div>
+                <div class="actions">
+                  <span class="btn label"> Inbox </span>
+                  <span class="btn"> Sent </span>
+                  <span class="btn"> Activity </span>
+                </div>
+              </div>
+              <div class="toolbar">
+                <div class="select">All attention</div>
+                <span class="btn label"> Refresh </span>
+              </div>
+              <div class="inbox-layout">
+                <div
+                  aria-label="Notification items"
+                  class="inbox-list"
+                  role="list"
+                >
+                  <div class="inbox-item selected" role="listitem">
+                    <strong>
+                      <span aria-hidden="true" class="unread"> </span>
+                      Request subject
+                    </strong>
+                    <small> Sender · Source type · Relative time </small>
+                    <div style="margin-top: 7px">
+                      <span class="pill purple"> Response requested </span>
+                    </div>
+                  </div>
+                  <div class="inbox-item" role="listitem">
+                    <strong> Notification subject </strong>
+                    <small> Sender · Source type · Relative time </small>
+                    <div style="margin-top: 7px">
+                      <span class="pill"> Unread </span>
+                    </div>
+                  </div>
+                  <div class="inbox-item" role="listitem">
+                    <strong> Notification subject </strong>
+                    <small> Sender · Source type · Relative time </small>
+                    <div style="margin-top: 7px">
+                      <span class="pill"> Handled </span>
+                    </div>
+                  </div>
+                </div>
+                <article
+                  aria-labelledby="request-heading"
+                  class="request-detail"
+                >
+                  <div class="detail-top">
+                    <div>
+                      <div class="subtle" style="margin: 0 0 5px">
+                        Request details
+                      </div>
+                      <h3 id="request-heading">Request subject</h3>
+                      <div class="meta">Sender · Source reference</div>
+                    </div>
+                    <div class="actions">
+                      <span class="pill purple">Unresolved</span>
+                      <span class="btn label">Back to inbox</span>
+                    </div>
+                  </div>
+                  <p>
+                    Request description. Keep the source and its surrounding
+                    context visible so a reply can be considered before action.
+                  </p>
+                  <div class="intent">
+                    <strong> Response requested </strong>
+                    Intended recipient: recipient name · Reply links to the
+                    original source.
+                  </div>
+                  <div class="actions">
+                    <span class="btn"> Mark read </span>
+                    <span class="btn"> Open source </span>
+                    <span class="btn primary"> Reply </span>
+                  </div>
+                  <h4>Reply</h4>
+                  <div class="reply-box">Write a reply…</div>
+                  <div class="reply-actions">
+                    <span class="illustration">
+                      Request intent is explicit
+                    </span>
+                    <span class="btn primary"> Send reply </span>
+                  </div>
+                </article>
+              </div>
+            </section>
+          </div>
+        </div>
+        <figcaption class="figure-cap">
+          Reading changes unread state only; resolving, dismissing or replying
+          are separate actions. Show the exact source and explicit response
+          intent before sending.
+        </figcaption>
+      </figure>
+    </main>
+  </body>
+</html>
