@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { refreshOnEntry, sourceSearch } from "../route-context";
+import { refreshOnEntry } from "../route-context";
+import { socialSearch } from "../social/search";
 export const Route = createFileRoute("/social")({
-	validateSearch: sourceSearch,
-	beforeLoad: ({ context }) => refreshOnEntry(context.queryClient, []),
+	validateSearch: socialSearch,
+	beforeLoad: ({ context, cause }) =>
+		cause === "enter" ? refreshOnEntry(context.queryClient, []) : undefined,
 });

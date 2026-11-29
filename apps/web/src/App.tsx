@@ -22,37 +22,36 @@ import {
 	recoverBrowserSession,
 	revokeAgentKey,
 	rotateAgentKey,
-	type ScheduledPost,
 	saveCustomer,
 	saveMember,
-	savePost,
 	saveProfile,
 	saveSettings,
 	sessionChangedEvent,
 	sessionExpiredMessage,
 	type Workspace,
 } from "./api";
-import Files from "./Files";
-import CustomerWorkspace from "./customers/Workspace";
 import { customerSearch } from "./customers/search";
+import CustomerWorkspace from "./customers/Workspace";
+import Files from "./Files";
 import Home from "./home/Home";
 import NotificationBell from "./NotificationBell";
 import Notifications from "./Notifications";
 import { attentionSearch } from "./notifications/search";
+import SelfProfileEditor from "./profile/SelfProfileEditor";
 import ProjectWorkspace from "./projects/ProjectWorkspace";
 import { projectSearch } from "./projects/search";
-import SelfProfileEditor from "./profile/SelfProfileEditor";
 import RecordEditor, {
 	type RecordDraft as RecordEditorDraft,
 } from "./records/RecordDialog";
 import Reports from "./reports/Workspace";
 import { useSourceAnchor } from "./SourceLink";
-import TeamWorkspace from "./team/Workspace";
+import { socialSearch } from "./social/search";
+import SocialWorkspace from "./social/Workspace";
 import { matchesMemberQuery, teamSearch } from "./team/search";
+import TeamWorkspace from "./team/Workspace";
 import { Button } from "./ui/controls";
 import { Dialog } from "./ui/Dialog";
-import { Empty, Loading, Notice } from "./ui/feedback";
-import { TabPanel, Tabs } from "./ui/Tabs";
+import { Loading, Notice } from "./ui/feedback";
 import type { CommandItem } from "./workspace/CommandMenu";
 import {
 	type SectionId as Page,
@@ -65,9 +64,9 @@ import { WorkspaceShell } from "./workspace/WorkspaceShell";
 type SaveInput =
 	| { kind: "member"; value: Member }
 	| { kind: "customer"; value: Customer }
-	| { kind: "post"; value: ScheduledPost }
 	| { kind: "settings"; value: Workspace["settings"] };
-type RecordKind = "member" | "customer" | "post";
+type RecordKind = "member" | "customer";
+type CreateKind = RecordKind | "post" | "project" | "notification";
 const themes = [
 	"light",
 	"dark",
@@ -107,13 +106,6 @@ const themes = [
 ];
 const tokenKey = "office-office-session";
 const initialTheme = localStorage.getItem("office-office-theme") || "light";
-const dateText = (value?: string) => {
-	if (!value) return "No date";
-	const date = new Date(value + (value.length === 10 ? "T12:00:00" : ""));
-	return Number.isNaN(date.getTime())
-		? "Date unavailable"
-		: new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
-};
 export default function App() {
 	const matchedPath = useMatches({
 		select: (matches) => matches.at(-1)?.fullPath,
@@ -140,8 +132,6 @@ export default function App() {
 	const [recoveryAttempt, setRecoveryAttempt] = useState(0);
 	const [signOutError, setSignOutError] = useState("");
 	const [theme, setTheme] = useState(initialTheme);
-	const [dialog, setDialog] = useState<null | "post">(null);
-	const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
 	const [secretToReveal, setSecretToReveal] = useState("");
 	const queryClient = useQueryClient();
 	useEffect(() => {
@@ -185,8 +175,6 @@ export default function App() {
 				setSessionNotice(
 					"Your account session changed in another tab. Sign in again if needed.",
 				);
-				setDialog(null);
-				setEditing(null);
 				void recover();
 			}
 		};
@@ -226,8 +214,6 @@ export default function App() {
 				? login(payload.email, payload.password)
 				: bootstrapAdmin(payload),
 		onSuccess: (session) => {
-			setDialog(null);
-			setEditing(null);
 			setSecretToReveal("");
 			setSignOutError("");
 			setSessionNotice("");
@@ -238,6 +224,7 @@ export default function App() {
 		},
 	});
 	const data = workspace.data;
+	const workspaceReadError = workspace.error?.message;
 	useEffect(() => {
 		if (
 			data?.settings.defaultTheme &&
@@ -292,13 +279,11 @@ export default function App() {
 		setSessionToken("");
 		setSessionNotice("");
 		void routerNavigate({ to: "/" });
-		setDialog(null);
-		setEditing(null);
 		setSecretToReveal("");
 		void queryClient.cancelQueries();
 		queryClient.clear();
 	}
-	function edit(kind: RecordKind | "project" | "notification", item?: object) {
+	function edit(kind: CreateKind, item?: object) {
 		mutation.reset();
 		if (kind === "member") {
 			const id = item && "id" in item ? String(item.id) : undefined;
@@ -339,6 +324,17 @@ export default function App() {
 			});
 			return;
 		}
+		if (kind === "post") {
+			void routerNavigate({
+				to: "/social",
+				search: (previous) =>
+					page === "social"
+						? { ...socialSearch(previous), create: "post", edit: undefined }
+						: { create: "post" },
+				resetScroll: false,
+			});
+			return;
+		}
 		if (kind === "project") {
 			void routerNavigate({
 				to: "/projects",
@@ -350,8 +346,6 @@ export default function App() {
 			});
 			return;
 		}
-		setEditing(item ? { ...item } : null);
-		setDialog(kind);
 	}
 	async function refresh() {
 		await queryClient.invalidateQueries({ queryKey: ["workspace"] });
@@ -380,10 +374,6 @@ export default function App() {
 				replace: true,
 				resetScroll: false,
 			});
-		else {
-			setDialog(null);
-			setEditing(null);
-		}
 	}
 	async function saveSelfProfile(
 		bio: string,
@@ -412,9 +402,7 @@ export default function App() {
 				? saveMember(payload.value)
 				: payload.kind === "customer"
 					? saveCustomer(payload.value)
-					: payload.kind === "post"
-						? savePost(payload.value)
-						: saveSettings(payload.value));
+					: saveSettings(payload.value));
 			return { result, token, origin };
 		},
 		onSuccess: async ({ result, token, origin }, submitted) => {
@@ -428,10 +416,6 @@ export default function App() {
 			if (token !== sessionStorage.getItem(tokenKey)) return;
 			const ownsNavigation =
 				origin === window.location.pathname + window.location.search;
-			if (ownsNavigation) {
-				setDialog(null);
-				setEditing(null);
-			}
 			if (
 				ownsNavigation &&
 				submitted.kind === "customer" &&
@@ -577,7 +561,7 @@ export default function App() {
 				<Loading label="Opening your office…" />
 			</div>
 		);
-	if (workspace.isError)
+	if (workspace.isError && !(page === "social" && data))
 		return (
 			<FullError
 				message={signOutError || workspace.error.message}
@@ -627,9 +611,7 @@ export default function App() {
 						kind: "member",
 						initial: teamContext.create ? null : { ...selectedMember },
 					}
-				: dialog
-					? { kind: dialog, initial: editing }
-					: null;
+				: null;
 	const profileOpen =
 		!teamContext?.create &&
 		teamContext?.edit === "profile" &&
@@ -667,18 +649,6 @@ export default function App() {
 					notes: draft.notes,
 				},
 			});
-		if (kind === "post")
-			mutation.mutate({
-				kind,
-				value: {
-					id: draft.id,
-					connectionId: draft.connectionId,
-					content: draft.content,
-					scheduledAt: draft.scheduledAt,
-					status: draft.status,
-					authorId: draft.authorId,
-				},
-			});
 	};
 	const primaryAction =
 		page === "team" && canManageTeam ? (
@@ -704,13 +674,6 @@ export default function App() {
 				<ActionIcon name="plus" />
 				Send notification
 			</Button>
-		) : page === "social" &&
-			canWrite("social") &&
-			data.connections.length > 0 ? (
-			<Button className="btn-primary btn-sm" onClick={() => edit("post")}>
-				<ActionIcon name="plus" />
-				Compose post
-			</Button>
 		) : undefined;
 	const allowedSections = sections.filter((section) => canView(section.id));
 	const commands: CommandItem[] = allowedSections.map((section) => ({
@@ -719,7 +682,7 @@ export default function App() {
 		onSelect: () => navigate(section.id),
 	}));
 	const createCommands: Array<{
-		id: RecordKind | "project" | "notification";
+		id: CreateKind;
 		section: Page;
 		label: string;
 		allowed: boolean;
@@ -781,7 +744,7 @@ export default function App() {
 				onSignOut={signOut}
 			>
 				{signOutError && <Notice className="mb-4">{signOutError}</Notice>}
-				{mutation.isError && !dialog && (
+				{mutation.isError && (
 					<Notice className="mb-4">{mutation.error.message}</Notice>
 				)}
 
@@ -825,14 +788,10 @@ export default function App() {
 					/>
 				)}
 				{page === "social" && (
-					<Social
-						items={data.posts}
-						connections={data.connections}
-						demoMode={data.demoMode}
-						persistentStorage={data.persistentStorage}
+					<SocialWorkspace
+						workspace={data}
 						canEdit={canWrite("social")}
-						onEdit={(item) => edit("post", item)}
-						onAdd={() => edit("post")}
+						readError={workspaceReadError}
 					/>
 				)}
 				{page === "reports" && (
@@ -1324,154 +1283,6 @@ function RolesPage() {
 					</table>
 				</div>
 			)}
-		</>
-	);
-}
-
-function Social({
-	items,
-	connections,
-	demoMode,
-	persistentStorage,
-	canEdit,
-	onEdit,
-	onAdd,
-}: {
-	items: ScheduledPost[];
-	connections: Workspace["connections"];
-	demoMode: boolean;
-	persistentStorage: boolean;
-	canEdit: boolean;
-	onEdit: (item: ScheduledPost) => void;
-	onAdd: () => void;
-}) {
-	const [filter, setFilter] = useState("all");
-	const tabsId = useId();
-	const shown = items.filter(
-		(post) => filter === "all" || post.status === filter,
-	);
-	return (
-		<>
-			<div
-				className={`alert mb-5 border text-sm ${persistentStorage ? "border-info/20 bg-info/10" : "border-warning/20 bg-warning/10"}`}
-			>
-				<ActionIcon name="info" />
-				<span>
-					{demoMode
-						? "Channels and scheduled times are sample records. Posts are never published from this workspace."
-						: "The queue contains office records. Social posting is not available yet."}{" "}
-					{persistentStorage
-						? "Changes are saved in SQLite."
-						: "Changes reset when the server restarts."}
-				</span>
-			</div>
-			<p className="workspace-intro">
-				Plan content and keep review status clear. Nothing here is published.
-			</p>
-			<section className="card mb-5 border border-base-300 bg-base-100 shadow-sm">
-				<div className="card-body">
-					<h2 className="font-semibold">
-						{demoMode ? "Demo channels" : "Social channels"}
-					</h2>
-					<p className="text-sm text-base-content/60">
-						{demoMode
-							? "These entries illustrate the queue. Connecting accounts is not available."
-							: connections.length > 0
-								? "Social account connections and posting are not available yet."
-								: "No social channels are connected yet. Account connections are not available."}
-					</p>
-					<div className="mt-2 flex flex-wrap gap-2">
-						{connections.map((connection) => (
-							<span
-								key={connection.id}
-								className="badge badge-lg badge-outline gap-2"
-							>
-								{connection.platform}
-								<span
-									className={`badge badge-sm ${connection.demo ? "badge-info" : "badge-ghost"}`}
-								>
-									{connection.demo ? "Demo channel" : connection.status}
-								</span>
-							</span>
-						))}
-					</div>
-				</div>
-			</section>
-			<Tabs
-				id={tabsId}
-				label="Social queue filters"
-				value={filter}
-				onValueChange={setFilter}
-				items={["all", "draft", "queued", "needs_review"].map((value) => ({
-					value,
-					label: value.replace("_", " "),
-				}))}
-				className="mb-5 capitalize"
-			/>
-			<TabPanel id={tabsId} value={filter}>
-				{shown.length ? (
-					<div className="grid gap-4 lg:grid-cols-2">
-						{shown.map((post) => {
-							const channel = connections.find(
-								(c) => c.id === post.connectionId,
-							);
-							return (
-								<article
-									key={post.id}
-									className="card border border-base-300 bg-base-100 shadow-sm"
-								>
-									<div className="card-body">
-										<div className="flex items-center justify-between gap-2">
-											<span className="badge badge-outline">
-												{channel?.platform || "Unassigned channel"}
-											</span>
-											<span
-												className={`badge ${post.status === "queued" ? "badge-success" : post.status === "needs_review" ? "badge-warning" : "badge-ghost"}`}
-											>
-												{post.status.replace("_", " ")}
-											</span>
-										</div>
-										<p className="whitespace-pre-wrap text-sm leading-relaxed">
-											{post.content}
-										</p>
-										<div className="flex items-center justify-between border-t border-base-200 pt-3 text-sm text-base-content/60">
-											<span>
-												{post.status === "draft"
-													? "No schedule"
-													: dateText(post.scheduledAt)}
-											</span>
-											{canEdit && (
-												<button
-													className="btn btn-ghost btn-sm"
-													onClick={() => onEdit(post)}
-												>
-													<ActionIcon name="edit" />
-													Edit
-												</button>
-											)}
-										</div>
-									</div>
-								</article>
-							);
-						})}
-					</div>
-				) : (
-					<Empty
-						title="Nothing in the queue"
-						body={
-							connections.length === 0
-								? "Connect a social channel before composing a post."
-								: demoMode
-									? "Draft a post to plan content for your team. The demo does not publish posts."
-									: "Draft a post to plan content for your team. Social posting is not available yet."
-						}
-						action={
-							canEdit && connections.length > 0 ? "Compose post" : undefined
-						}
-						onClick={onAdd}
-					/>
-				)}
-			</TabPanel>
 		</>
 	);
 }

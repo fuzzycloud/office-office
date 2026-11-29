@@ -129,7 +129,12 @@ message RevokeAgentKeyRequest { string id = 1; }
 message RevokeAgentKeyResponse { AgentKey key = 1; }
 message RotateAgentKeyRequest { string member_id = 1; }
 message RotateAgentKeyResponse { AgentKey key = 1; string secret = 2; }
-message SavePostRequest { ScheduledPost post = 1; }
+message SavePostRequest {
+  ScheduledPost post = 1;
+  // Omitted preserves legacy saves. Present zero creates with a stable client UUID;
+  // a positive value updates the observed revision or confirms that exact retry.
+  optional uint32 expected_revision = 2;
+}
 message SavePostResponse { ScheduledPost post = 1; }
 message SaveSettingsRequest { WorkspaceSettings settings = 1; }
 message SaveSettingsResponse { WorkspaceSettings settings = 1; }
@@ -237,6 +242,7 @@ message ScheduledPost {
   string scheduled_at = 4;
   string status = 5;
   string author_id = 6;
+  uint32 revision = 7;
 }
 message Activity {
   string id = 1;

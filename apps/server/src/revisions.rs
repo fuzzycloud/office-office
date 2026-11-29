@@ -1,4 +1,4 @@
-//! Optimistic concurrency for editable project records and legacy journal replay.
+//! Optimistic concurrency for editable records and legacy journal replay.
 use super::*;
 
 /// A record's input revision is the caller's observed version, never a bypass.
@@ -24,6 +24,7 @@ pub(super) fn normalize_legacy_record_revisions(events: &mut [Event]) -> anyhow:
             Event::Project(record) => ("project", &record.id, &mut record.revision),
             Event::Board(record) => ("board", &record.id, &mut record.revision),
             Event::Task(record) => ("task", &record.id, &mut record.revision),
+            Event::Post(record) => ("post", &record.id, &mut record.revision),
             _ => continue,
         };
         let key = (kind, id.clone());

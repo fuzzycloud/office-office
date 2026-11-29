@@ -75,6 +75,13 @@ The Reports library holds research pages with findings, sources, topics, reporti
 
 See [research reports](docs/reports.md) for the workflow and agent examples. Research scheduling and execution remain with external clients and runtimes. Marketing analytics and campaign connectors remain future work; the app does not invent metrics.
 
+## Social planning
+
+The Social queue provides channel and post details, filtered Queue and Schedule
+views, and draft editing in the workspace timezone. Guarded saves preserve the
+original intent when retrying a lost receipt. These are content plans; account
+connection and live publishing remain unavailable. See [social planning](docs/social.md).
+
 ## Browser sessions
 
 Human browser logins use a stateless JWT in an HttpOnly, SameSite=Lax cookie with a fixed seven-day lifetime. The cookie is Secure on hosted deployments; loopback development permits HTTP. Reloading, opening a new tab or restarting the server does not require another login while the cookie and account remain valid. The browser does not store new login JWTs in JavaScript storage. Sign out clears the cookie; after seven days, sign in again.

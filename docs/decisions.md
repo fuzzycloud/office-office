@@ -134,3 +134,12 @@ claim about the ecosystem.
 **Placement**: `apps/web/src/reports/` owns the library, reader, editor, review controllers and plain drafts; `apps/web/src/files/` owns list/gallery, contextual details and attachment dialogs. The existing authenticated image and profile upload controls remain shared. Protobuf, RPC and MCP expose `GetReportReviewContext` and optional global metadata grouping through the same actor.
 **Constraints applied**: Shared human/AI live authorization, stable request replay, revision-aware writes, confirmed receipts, local draft retention, explicit file limits and history-retaining soft deletion. No durability or event schema migration is needed. Report drafts omit protobuf message identity before reconstructing citation messages for writes.
 **Deferred**: Historical file byte snapshots, object erasure, project isolation, external research execution and posting remain outside this change. The final cross-screen acceptance audit remains #27.
+
+
+## Social scheduling and guarded save ownership — 2026-11-29
+
+**Decision**: Keep Social URL/list/detail ownership in `social/Workspace`, editor drafts in a mounted feature controller, and timezone conversion in pure functions using pinned `@js-temporal/polyfill` 0.5.1. Add an optional observed revision to SavePost, retaining exact committed post receipts for guarded retry.
+**Context**: Browser-zone scheduling shifted workspace wall times, and retrying a committed create after a lost response produced duplicate posts. Closing an editor also discarded unsaved work.
+**Placement**: `apps/web/src/social/` owns the queue, schedule, details and editor; `apps/server/src/social.rs` owns guarded writes through the existing actor and journal. The named domain client preserves optional call options and rejects mismatched receipts.
+**Constraints applied**: Freeze the workspace timezone per editor, preserve untouched instant precision, reject DST gaps and require explicit repeated-hour choices. Guarded create uses a stable UUID; positive guards replace the observed version. Original-actor exact-intent replay follows live authorization, remains event-free and survives newer edits and restart. Legacy omitted guards retain their existing semantics; journal history is normalized only in the loaded copy.
+**Deferred**: Provider connection, OAuth, external publication and historical post body UI remain outside this change. Queue status is planning state, and Saved by is the last actor rather than an assigned owner. No provider success or execution is inferred.
