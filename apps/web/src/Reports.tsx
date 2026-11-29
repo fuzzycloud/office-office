@@ -189,7 +189,7 @@ export default function Reports({
 		onSuccess: async (saved) => {
 			await queryClient.invalidateQueries({ queryKey: ["reports"] });
 			await queryClient.invalidateQueries({ queryKey: ["report", saved.id] });
-			queryClient.setQueryData(["report", saved.id], { report: saved });
+			queryClient.setQueryData(["report", saved.id], saved);
 			await queryClient.invalidateQueries({ queryKey: ["workspace"] });
 			setSelectedRevision(0);
 			setSelectedId(saved.id);
@@ -204,7 +204,7 @@ export default function Reports({
 		},
 	});
 	const reports = listQuery.data?.reports ?? [];
-	const current = detailQuery.data?.report ?? null;
+	const current = detailQuery.data ?? null;
 	const historical =
 		!!current &&
 		selectedRevision > 0 &&

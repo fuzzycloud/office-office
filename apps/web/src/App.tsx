@@ -285,12 +285,12 @@ export default function App() {
 	}, [queryClient, recoveryAttempt]);
 	const setup = useQuery({
 		queryKey: ["setup"],
-		queryFn: getSetupStatus,
+		queryFn: () => getSetupStatus(),
 		retry: false,
 	});
 	const workspace = useQuery({
 		queryKey: ["workspace"],
-		queryFn: getWorkspace,
+		queryFn: () => getWorkspace(),
 		enabled: !!sessionToken && !checkingSession,
 		retry: false,
 	});
@@ -1586,7 +1586,7 @@ function Team({
 function RolesPage() {
 	const roles = useQuery({
 		queryKey: ["roles"],
-		queryFn: listRoles,
+		queryFn: () => listRoles(),
 		retry: false,
 	});
 	return (
@@ -2872,7 +2872,7 @@ function Settings({
 	]);
 	const keysQuery = useQuery({
 		queryKey: ["agent-keys"],
-		queryFn: listAgentKeys,
+		queryFn: () => listAgentKeys(),
 		enabled: canManage,
 		retry: false,
 	});
@@ -2891,7 +2891,7 @@ function Settings({
 		onError: (error) => setKeyError(error.message),
 	});
 	const revokeKeyMutation = useMutation({
-		mutationFn: revokeAgentKey,
+		mutationFn: (id: string) => revokeAgentKey(id),
 		onSuccess: () =>
 			void queryClient.invalidateQueries({ queryKey: ["agent-keys"] }),
 		onError: (error) => setKeyError(error.message),

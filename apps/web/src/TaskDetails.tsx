@@ -922,12 +922,12 @@ export default function TaskDetails({
 						) : report.isError ? (
 							<p role="alert">{report.error.message}</p>
 						) : (
-							report.data?.report && (
+							report.data && (
 								<>
-									<h3>{report.data.report.title}</h3>
-									<p>{report.data.report.summary}</p>
+									<h3>{report.data.title}</h3>
+									<p>{report.data.summary}</p>
 									<div className="whitespace-pre-wrap mt-4">
-										{report.data.report.body}
+										{report.data.body}
 									</div>
 								</>
 							)

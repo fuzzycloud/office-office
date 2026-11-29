@@ -8,6 +8,7 @@ service OfficeService {
   rpc ExchangeAgentKey(ExchangeAgentKeyRequest) returns (ExchangeAgentKeyResponse);
   rpc ListRoles(ListRolesRequest) returns (ListRolesResponse);
   rpc GetWorkspace(GetWorkspaceRequest) returns (GetWorkspaceResponse);
+  rpc GetMember(GetMemberRequest) returns (GetMemberResponse);
   rpc SaveMember(SaveMemberRequest) returns (SaveMemberResponse);
   rpc SaveProfile(SaveProfileRequest) returns (SaveProfileResponse);
   rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
@@ -16,6 +17,7 @@ service OfficeService {
   rpc SaveProject(SaveProjectRequest) returns (SaveProjectResponse);
   rpc SaveBoard(SaveBoardRequest) returns (SaveBoardResponse);
   rpc SaveTask(SaveTaskRequest) returns (SaveTaskResponse);
+  rpc GetTask(GetTaskRequest) returns (GetTaskResponse);
   rpc ListTaskDiscussion(ListTaskDiscussionRequest) returns (ListTaskDiscussionResponse);
   rpc SaveTaskComment(SaveTaskCommentRequest) returns (SaveTaskCommentResponse);
   rpc DeleteTaskComment(DeleteTaskCommentRequest) returns (DeleteTaskCommentResponse);
@@ -72,6 +74,8 @@ message GetWorkspaceResponse {
   repeated string permissions = 13;
 }
 message SaveMemberRequest { Member member = 1; string password = 2; }
+message GetMemberRequest { string id = 1; }
+message GetMemberResponse { Member member = 1; }
 message SaveMemberResponse { Member member = 1; AgentKey agent_key = 2; string secret = 3; }
 // Updates only the authenticated member's public profile. Empty values clear fields.
 message SaveProfileRequest { string bio = 1; string avatar_url = 2; string avatar_file_id = 3; }
@@ -84,6 +88,8 @@ message SaveBoardRequest { Board board = 1; }
 message SaveBoardResponse { Board board = 1; }
 message SaveTaskRequest { Task task = 1; }
 message SaveTaskResponse { Task task = 1; }
+message GetTaskRequest { string id = 1; }
+message GetTaskResponse { Task task = 1; }
 message ListReportsRequest { string query = 1; string status = 2; string project_id = 3; uint32 page_size = 4; uint32 offset = 5; }
 message ListReportsResponse { repeated Report reports = 1; uint32 total_count = 2; uint32 next_offset = 3; }
 message GetReportRequest { string id = 1; uint32 revision = 2; }
