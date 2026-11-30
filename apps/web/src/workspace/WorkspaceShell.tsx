@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import ActionIcon from "../ActionIcon";
 import type { Member } from "../api";
-import MemberAvatar from "../MemberAvatar";
+import MemberAvatar, { memberInitials } from "../MemberAvatar";
 import { Button } from "../ui/controls";
 import { Dialog } from "../ui/Dialog";
 import { Menu } from "../ui/Menu";
@@ -199,6 +199,7 @@ export function WorkspaceShell({
 						{notifications}
 						<Menu
 							label="Account menu"
+							triggerLabel={`Account menu: ${memberInitials(member.name)}`}
 							triggerClassName="btn btn-ghost btn-circle btn-sm"
 							trigger={
 								<MemberAvatar

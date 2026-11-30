@@ -59,21 +59,23 @@ export function TaskViews({
 	}
 	function open(task: Task) {
 		return (
-			<button
-				type="button"
-				className="task-main text-left"
-				data-task-id={task.id}
-				aria-label={`Open task: ${task.title}`}
-				onClick={() => onOpen(task)}
-			>
-				<span className="task-title">{task.title}</span>
+			<div className="task-main office-summary text-left">
+				<button
+					type="button"
+					className="task-title office-summary-action text-left"
+					data-task-id={task.id}
+					aria-label={`Open task: ${task.title}`}
+					onClick={() => onOpen(task)}
+				>
+					<span className="task-title-text">{task.title}</span>
+				</button>
 				{task.description && (
 					<span className="task-description">{task.description}</span>
 				)}
 				<span className="task-comment-count">
 					{task.commentCount ?? 0} comments
 				</span>
-			</button>
+			</div>
 		);
 	}
 	if (view === "list")

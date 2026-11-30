@@ -50,13 +50,7 @@ function QueueRow({
 			aria-label={`Post: ${accessibleContent}`}
 			data-post-id={post.id}
 		>
-			<button
-				type="button"
-				className="social-post-open"
-				aria-label={`Open post: ${accessibleContent}`}
-				aria-current={selected ? "true" : undefined}
-				onClick={() => onOpen(post)}
-			>
+			<div className="social-post-open office-summary">
 				<span className="social-post-heading">
 					<span className="social-post-channel">
 						<strong className="social-post-channel-name">
@@ -75,12 +69,20 @@ function QueueRow({
 						{statusLabel(post.status)}
 					</span>
 				</span>
-				<span className="social-post-content">{post.content}</span>
+				<button
+					type="button"
+					className="social-post-content office-summary-action text-left"
+					aria-label={`Open post: ${post.content}`}
+					aria-current={selected ? "true" : undefined}
+					onClick={() => onOpen(post)}
+				>
+					<span className="social-post-copy">{post.content}</span>
+				</button>
 				<span className="social-post-metadata">
 					<span className="social-post-owner">Saved by: {row.authorName}</span>
 					<span className="social-post-schedule">{row.schedule}</span>
 				</span>
-			</button>
+			</div>
 			{canEdit && (
 				<button
 					type="button"

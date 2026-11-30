@@ -219,7 +219,7 @@ export default function RecordDialog({
 				<div className="flex items-start justify-between">
 					<div>
 						{kind !== "member" && (
-							<p className="text-sm font-semibold uppercase tracking-wider text-base-content/50">
+							<p className="text-sm font-semibold uppercase tracking-wider text-base-content/90">
 								{isEdit ? "Update record" : "New record"}
 							</p>
 						)}
@@ -239,7 +239,7 @@ export default function RecordDialog({
 						<ActionIcon name="close" />
 					</button>
 				</div>
-				<p className="mt-2 text-sm text-base-content/60">
+				<p className="mt-2 text-sm text-base-content/90">
 					{kind === "member"
 						? isEdit
 							? "Update this teammate’s profile and access. Changes apply when you save."

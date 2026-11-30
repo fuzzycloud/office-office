@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getFileBlob } from "./api";
 
-const initials = (name: string) =>
+export const memberInitials = (name: string) =>
 	name
 		.split(/\s+/)
 		.map((part) => part[0])
@@ -62,10 +62,10 @@ export default function MemberAvatar({
 			) : (
 				<div
 					role="img"
-					className={`${className} grid place-items-center rounded-full bg-secondary text-secondary-content`}
+					className={`${className} office-avatar-initials grid place-items-center rounded-full bg-secondary text-secondary-content`}
 					aria-label={`${name} initials`}
 				>
-					<span aria-hidden="true">{initials(name)}</span>
+					<span aria-hidden="true">{memberInitials(name)}</span>
 				</div>
 			)}
 		</div>

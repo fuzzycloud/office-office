@@ -200,26 +200,32 @@ export default function CustomerWorkspace({
 									className={`customer-row ${selected?.id === customer.id ? "is-selected" : ""}`}
 								>
 									<div className="customer-row-main">
-										<button
-											type="button"
-											ref={(node) => {
-												if (node) rows.current.set(customer.id, node);
-												else rows.current.delete(customer.id);
-											}}
-											className="customer-open"
-											aria-label={`Open customer: ${customer.company || customer.name}`}
-											aria-expanded={selected?.id === customer.id}
-											onClick={() =>
-												void patch({
-													sourceKind: "customer",
-													sourceId: customer.id,
-													revision: undefined,
-												})
-											}
-										>
-											<strong>{customer.company || customer.name}</strong>
-											<span>{customer.name}</span>
-										</button>
+										<div className="customer-identity office-summary">
+											<button
+												type="button"
+												ref={(node) => {
+													if (node) rows.current.set(customer.id, node);
+													else rows.current.delete(customer.id);
+												}}
+												className="customer-open office-summary-action"
+												aria-label={`Open customer: ${customer.company || customer.name}`}
+												aria-expanded={selected?.id === customer.id}
+												onClick={() =>
+													void patch({
+														sourceKind: "customer",
+														sourceId: customer.id,
+														revision: undefined,
+													})
+												}
+											>
+												<strong>{customer.company || customer.name}</strong>
+											</button>
+											{customer.company && (
+												<span className="customer-contact">
+													{customer.name}
+												</span>
+											)}
+										</div>
 										<span
 											className={`badge badge-outline ${customer.status === "active" ? "badge-success" : ""}`}
 										>

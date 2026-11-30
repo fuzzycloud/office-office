@@ -192,3 +192,13 @@ rejects mode changes before grant/dispatch authorization.
 **Deferred:** Issue mappings, inbound issue ingestion, outbound operation
 receipts/idempotency and synchronization controls are separate milestone issues.
 No live installation or completed synchronization is claimed by App setup.
+
+## Visible record labels and summary hit areas — 2026-11-30
+
+**Decision**: Keep each record title in one native button, with descriptive metadata outside its accessible name and a shared stretched hit area over the summary. Include visible initials in the account-menu trigger name.
+
+**Context**: Accessibility scans found that title-only aria labels replaced longer visible button text, making voice-control labels disagree with what people could see. Moving metadata outside the button preserves concise names without shrinking the existing pointer target.
+
+**Placement and constraints applied**: Module list components retain handlers, record identity and focus references; shared `office-summary` styles own the hit area and its focus outline. Semantic text colors and action content/surface pairs use the active theme to preserve contrast; flat button backgrounds keep that contrast measurable. Real-server keyboard, pointer, theme and visual tests verify the changes. Authentication, revision policy, SQLite and MCP remain unchanged.
+
+**Deferred**: Assistive-hardware and cross-browser verification remain explicit acceptance limits; completing non-GitHub UI verification does not complete GitHub synchronization.

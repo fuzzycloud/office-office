@@ -92,7 +92,7 @@
 	text-decoration: underline;
 }
 .file-open:focus-visible {
-	outline: 2px solid var(--color-primary);
+	outline: 2px solid var(--color-base-content);
 	outline-offset: 4px;
 	border-radius: 4px;
 }

@@ -23,11 +23,13 @@ export type MenuItem = {
 
 export function Menu({
 	label,
+	triggerLabel = label,
 	trigger,
 	items,
 	triggerClassName = "btn btn-ghost",
 }: {
 	label: string;
+	triggerLabel?: string;
 	trigger: ReactNode;
 	items: readonly MenuItem[];
 	triggerClassName?: string;
@@ -69,7 +71,7 @@ export function Menu({
 				ref={refs.setReference}
 				type="button"
 				className={triggerClassName}
-				aria-label={label}
+				aria-label={triggerLabel}
 				{...getReferenceProps()}
 			>
 				{trigger}
@@ -86,7 +88,10 @@ export function Menu({
 							ref={refs.setFloating}
 							style={floatingStyles}
 							className="office-menu z-50 min-w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
-							{...getFloatingProps()}
+							{...getFloatingProps({
+								// Keep the popup name independent of the identity-bearing trigger.
+								"aria-labelledby": undefined,
+							})}
 							role="menu"
 							aria-label={label}
 						>

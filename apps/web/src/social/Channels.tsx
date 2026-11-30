@@ -22,16 +22,18 @@ export default function Channels({
 						const selected = connection.id === selectedId;
 						return (
 							<li className="social-channel-item" key={connection.id}>
-								<button
-									type="button"
-									className={`social-channel-open${selected ? " is-selected" : ""}`}
-									aria-label={`Open channel: ${connection.name}`}
-									aria-current={selected ? "true" : undefined}
-									onClick={() => onOpen(connection)}
+								<div
+									className={`social-channel-open office-summary${selected ? " is-selected" : ""}`}
 								>
-									<strong className="social-channel-name">
+									<button
+										type="button"
+										className="social-channel-name office-summary-action text-left"
+										aria-label={`Open channel: ${connection.name}`}
+										aria-current={selected ? "true" : undefined}
+										onClick={() => onOpen(connection)}
+									>
 										{connection.name}
-									</strong>
+									</button>
 									<span className="social-channel-platform">
 										{connection.platform}
 									</span>
@@ -45,7 +47,7 @@ export default function Channels({
 											</span>
 										)}
 									</span>
-								</button>
+								</div>
 							</li>
 						);
 					})}
