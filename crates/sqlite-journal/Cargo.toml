@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "=0.41.1", features = ["bundled"] }
 katha = "=0.2.6"
 uuid = "1"
 serde_json = "1"
