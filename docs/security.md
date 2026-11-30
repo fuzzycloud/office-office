@@ -50,9 +50,18 @@ transport. The same RustSec database reported 14 vulnerable package/advisory
 pairs in main's pre-change lockfile and 11 after these patches, with 23
 unsound/unmaintained warnings remaining. Complete pnpm audit reported 8
 advisories in the unchanged frontend dependency graph (1 high, 6 moderate,
-1 low). These audits do not pass; remaining fixes and exposure assessment are
-tracked separately in [issue #41](https://github.com/fuzzycloud/office-office/issues/41).
+1 low). Those audits did not pass at that checkpoint; remediation was tracked in
+[issue #41](https://github.com/fuzzycloud/office-office/issues/41).
 No new advisory was introduced by the App dependencies.
+
+The subsequent 2026-11-30 dependency cleanup reports zero Rust vulnerabilities,
+zero unsoundness warnings and zero advisories from the complete pnpm audit.
+Chrono 0.4.45 still has one unmaintained warning with no patched release; it is
+also required by Katha, RMCP and Schemars. That maintenance exception remains
+visible in audit output and is documented with the actual dependency paths in
+the [dated dependency review](dependency-review-2026-11-30.md). No audit ignore
+or warning suppression was added. The update retains SQLite's existing schema,
+shared authorization, MCP tools and supported RPC compression encodings.
 
 Run `cargo audit` and `pnpm audit` when changing dependencies, alongside the normal tests. Keep runtime credentials out of Git, logs, and Docker build contexts. The Docker ignore rules explicitly exclude the private operator helper and configuration directories.
 

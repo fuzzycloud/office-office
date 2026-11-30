@@ -8,3 +8,7 @@ minimumReleaseAgeExclude:
   - '@tanstack/router-plugin@1.168.47'
   - '@tanstack/react-router@1.170.45'
   - lucide-react@1.58.0
+# Both router-core and seroval-plugins allow this patched 1.6 release.
+# Keep the security update within the existing minor family.
+overrides:
+  seroval: 1.6.11
