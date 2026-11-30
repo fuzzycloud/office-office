@@ -206,8 +206,16 @@ test("comments create, edit and soft-delete with durable counts and linked resea
 		.getByRole("tab", { name: "Board", exact: true })
 		.click();
 	await expect(
-		page.getByRole("button", { name: `Open task: ${taskTitle}`, exact: true }),
-	).toContainText("3 comments");
+		page
+			.locator(".task-main")
+			.filter({
+				has: page.getByRole("button", {
+					name: `Open task: ${taskTitle}`,
+					exact: true,
+				}),
+			})
+			.locator(".task-comment-count"),
+	).toHaveText("3 comments");
 	const discussion = await (
 		await office.rpc("ListTaskDiscussion", { taskId: task.id }, token)
 	).json();

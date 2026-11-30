@@ -61,14 +61,8 @@ function ReportListItem({
 }) {
 	return (
 		<li className="reports-list-row">
-			<button
-				type="button"
-				className={`report-list-item${selected ? " is-selected" : ""}`}
-				aria-label={`Open report: ${title(report)}`}
-				data-report-id={report.id}
-				aria-current={selected ? "true" : undefined}
-				disabled={busy}
-				onClick={() => onOpen(report)}
+			<div
+				className={`report-list-item office-summary${selected ? " is-selected" : ""}`}
 			>
 				<span className="reports-list-top">
 					<span className="reports-kind">{kindLabel(report.kind)}</span>
@@ -78,7 +72,17 @@ function ReportListItem({
 						{report.status}
 					</span>
 				</span>
-				<strong className="reports-title">{title(report)}</strong>
+				<button
+					type="button"
+					className="reports-title office-summary-action text-left"
+					aria-label={`Open report: ${title(report)}`}
+					data-report-id={report.id}
+					aria-current={selected ? "true" : undefined}
+					disabled={busy}
+					onClick={() => onOpen(report)}
+				>
+					{title(report)}
+				</button>
 				{report.summary && (
 					<span className="reports-summary">{report.summary}</span>
 				)}
@@ -90,7 +94,7 @@ function ReportListItem({
 				<small className="reports-updated">
 					Updated {timestamp(report.updatedAt)}
 				</small>
-			</button>
+			</div>
 		</li>
 	);
 }

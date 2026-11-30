@@ -115,8 +115,7 @@ test("account menu supports arrow navigation and Escape returns focus", async ({
 	await signInWithToken(page, token);
 	await page.goto("/");
 	const opener = page.getByRole("button", {
-		name: "Account menu",
-		exact: true,
+		name: /^Account menu: /,
 	});
 	await opener.focus();
 	await page.keyboard.press("ArrowDown");
@@ -246,7 +245,7 @@ test("all shipped themes preserve dialog validation, focus and menu surfaces", a
 				if (!box) throw new Error("Field must be inside the dialog surface");
 				const surface = getComputedStyle(box);
 				const probe = document.createElement("span");
-				probe.style.color = "var(--color-error)";
+				probe.style.color = "var(--office-error-text)";
 				box.append(probe);
 				const error = getComputedStyle(probe).color;
 				probe.remove();
@@ -263,9 +262,7 @@ test("all shipped themes preserve dialog validation, focus and menu surfaces", a
 			expect(styles.background, theme).not.toBe(styles.text);
 			expect(styles.font).toContain("Noto Sans");
 			await page.keyboard.press("Escape");
-			await page
-				.getByRole("button", { name: "Account menu", exact: true })
-				.click();
+			await page.getByRole("button", { name: /^Account menu: / }).click();
 			const menu = page.getByRole("menu", {
 				name: "Account menu",
 				exact: true,

@@ -218,7 +218,7 @@
 
 .team-open:focus-visible,
 .team-edit:focus-visible {
-	outline: 2px solid var(--color-primary);
+	outline: 2px solid var(--color-base-content);
 	outline-offset: 3px;
 }
 
@@ -242,7 +242,7 @@
 		var(--color-primary) 28%,
 		var(--office-border)
 	);
-	color: var(--color-primary);
+	color: color-mix(in oklch, var(--office-text) 80%, var(--color-primary));
 }
 
 .team-email,

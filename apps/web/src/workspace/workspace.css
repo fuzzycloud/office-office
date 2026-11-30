@@ -46,8 +46,8 @@
 	width: 30px;
 	height: 30px;
 	place-items: center;
-	background: var(--color-primary);
-	color: var(--color-primary-content);
+	background: var(--office-text);
+	color: var(--office-surface);
 	border-radius: 8px;
 	font-weight: 700;
 }
@@ -80,7 +80,7 @@
 		var(--color-primary) 12%,
 		var(--office-surface)
 	);
-	color: var(--color-primary);
+	color: var(--office-text);
 	font-weight: 600;
 }
 .workspace-nav-settings {

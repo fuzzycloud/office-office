@@ -265,7 +265,7 @@ in the viewport while fields scroll. These checks use isolated local offices.
 
 ## Visual regression checks
 
-`pnpm test:visual` compares 28 approved screenshots: boards, task discussions,
+`pnpm test:visual` compares 170 approved screenshots: boards, task discussions,
 the composer with FYI/response chips, member editing, research/review, gallery
 and the notification panel, each in
 light/dark themes at desktop (1440×1000) and mobile (390×844) widths.
@@ -359,3 +359,13 @@ replace only the browser response with an error. The retry must confirm that
 original intent without duplicate posts or erasing newer local edits. This
 specifically tests an uncertain response after a committed queue write; it does
 not simulate successful provider publishing.
+
+## Workspace accessibility acceptance
+
+The non-GitHub acceptance split from #27 is tracked in #43. See the [dated acceptance evidence](ux/acceptance-2026-11-30.md) for the module checklist, verified defects and remaining manual checks.
+
+`theme-accessibility.spec.ts` uses pinned axe-core through its Playwright adapter for WCAG-tagged checks, retains raw violations and incomplete results separately, and supplements them with keyboard focus, selected-indicator and flat-surface contrast checks across all 35 themes. Representative module pages and actual one-time AI key receipts are scanned in light and dark. The key receipt checks use real UI rotation and retain credential-redacted axe artifacts. Inactive controls retain native disabled semantics; they are not judged as enabled actions for contrast. These checks do not certify WCAG conformance or assistive-technology usability.
+
+`workspace-accessibility.spec.ts` uses real RPC records and actual Tab/native-select keyboard actions for board movement and exact-revision review. It checks navigation/detail boundaries at 719/720/721 and 1099/1100/1101 pixels, including a nested editor draft. Long reports exercise 320px/390px reflow and measured enlargement of visible reading text. `input-accessibility.spec.ts` checks both touch-target dimensions and actual reduced-motion computed styles. `summary-hit-areas.spec.ts` clicks real metadata outside title-button bounds and verifies that the intended record opens while neighboring Edit/Move controls remain separate.
+
+`storage-profile-accessibility.spec.ts` adds storage-backed acceptance alongside the existing route-mocked browser contracts. `storage-fixtures.ts` runs a private loopback object service with per-test fake credentials and an isolated prefix. The real server and rust-s3 SDK upload/download bytes, persist metadata and copy a project image into a member-owned profile image. The test checks keyboard selection, replay after restart and history-retaining soft deletion. The fixture checks signing-header shape, not cryptographic signature validity or live AWS interoperability. No developer storage credentials are inherited.

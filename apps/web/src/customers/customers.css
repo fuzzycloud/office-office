@@ -63,7 +63,7 @@
 	flex-shrink: 0;
 	margin-top: 8px;
 }
-.customer-open {
+.customer-identity {
 	display: flex;
 	min-width: 0;
 	min-height: 44px;
@@ -74,7 +74,10 @@
 	font-size: 14px;
 	overflow-wrap: anywhere;
 }
-.customer-open span {
+.customer-open {
+	text-align: left;
+}
+.customer-contact {
 	font-size: 13px;
 	color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
 }
@@ -82,7 +85,7 @@
 	text-decoration: underline;
 }
 .customer-open:focus-visible {
-	outline: 2px solid var(--color-primary);
+	outline: 2px solid var(--color-base-content);
 	outline-offset: 4px;
 	border-radius: 4px;
 }

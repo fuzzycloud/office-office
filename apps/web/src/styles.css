@@ -19,6 +19,22 @@
 	--office-surface: var(--color-base-100);
 	--office-surface-muted: var(--color-base-200);
 	--office-text: var(--color-base-content);
+	/* Semantic accents stay readable as small text on the active base surface. */
+	--office-error-text: color-mix(
+		in oklch,
+		var(--color-base-content) 80%,
+		var(--color-error)
+	);
+	--office-success-text: color-mix(
+		in oklch,
+		var(--color-base-content) 80%,
+		var(--color-success)
+	);
+	--office-warning-text: color-mix(
+		in oklch,
+		var(--color-base-content) 80%,
+		var(--color-warning)
+	);
 	font-family: var(--office-font);
 	font-synthesis: none;
 	text-rendering: optimizeLegibility;
@@ -26,9 +42,29 @@
 
 .office-field :is(input, select, textarea) {
 	min-height: var(--office-control-height);
+	border-color: color-mix(
+		in oklch,
+		var(--office-text) 80%,
+		var(--office-surface)
+	);
 }
 .office-field [aria-invalid="true"] {
-	border-color: var(--color-error);
+	border-color: var(--office-error-text);
+}
+.text-error {
+	color: var(--office-error-text);
+}
+.office-avatar-initials {
+	background: var(--color-base-200);
+	color: var(--color-base-content);
+}
+.badge.badge-outline.badge-success,
+.team-status.team-status-active {
+	color: var(--office-success-text);
+}
+.badge.badge-outline.badge-warning,
+.team-status.team-status-pending {
+	color: var(--office-warning-text);
 }
 .office-dialog .modal-box {
 	border: 1px solid var(--office-border);
@@ -37,6 +73,71 @@
 }
 .office-tabs .tab {
 	min-height: var(--office-control-height);
+}
+.office-tabs .tab:not([aria-selected="true"]):not(:disabled) {
+	color: color-mix(in oklch, var(--office-text) 90%, transparent);
+	opacity: 1;
+}
+/* One native title button names each record; its hit area includes the summary. */
+.office-summary {
+	position: relative;
+	isolation: isolate;
+}
+.office-summary-action {
+	text-align: left;
+	cursor: pointer;
+}
+.office-summary-action::after {
+	position: absolute;
+	inset: 0;
+	content: "";
+	z-index: 1;
+	border-radius: inherit;
+}
+.btn,
+.alert {
+	/* Flat surfaces make text contrast deterministic; no decorative noise layer. */
+	background-image: none;
+	text-shadow: none;
+}
+.select {
+	/* Keep the native arrow instead of painting a gradient over the text surface. */
+	appearance: auto;
+	background-image: none;
+}
+.btn-primary {
+	/* Theme content/surface pairs keep small action labels readable in every theme. */
+	--btn-color: var(--office-text);
+	--btn-fg: var(--office-surface);
+}
+.btn-secondary {
+	--btn-color: var(--office-surface);
+	--btn-fg: var(--office-text);
+}
+.btn-secondary:not(:disabled) {
+	--btn-border: var(--office-text);
+}
+.office-summary-action:focus-visible {
+	outline: none;
+}
+.office-summary-action:focus-visible::after {
+	outline: 2px solid var(--color-base-content);
+	outline-offset: -2px;
+}
+.task-main > .task-title,
+.social-post-open > .social-post-content {
+	display: block;
+	overflow: visible;
+}
+.task-title-text,
+.social-post-copy {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+}
+.social-post-copy {
+	-webkit-line-clamp: 3;
 }
 .office-toast {
 	position: fixed;
@@ -50,6 +151,11 @@
 		--office-control-height: var(--office-touch-target);
 	}
 	:where(.btn, .tab, .input, .select, .textarea) {
+		min-height: var(--office-touch-target);
+	}
+	.btn-square,
+	.btn-circle {
+		min-width: var(--office-touch-target);
 		min-height: var(--office-touch-target);
 	}
 }
@@ -97,7 +203,7 @@ textarea {
 }
 
 :focus-visible {
-	outline: 2px solid var(--color-primary);
+	outline: 2px solid var(--color-base-content);
 	outline-offset: 2px;
 }
 
@@ -917,7 +1023,7 @@ textarea {
 	min-height: 145px;
 }
 .board-column.is-drop-target {
-	outline: 2px solid var(--color-primary);
+	outline: 2px solid var(--color-base-content);
 	outline-offset: -2px;
 }
 .task-row[draggable="true"] {
