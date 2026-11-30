@@ -50,3 +50,6 @@ export type NotificationDraft = {
 	sourceKind: string;
 	sourceId: string;
 };
+
+export type { GitHubConnection, GitHubInstallation, GitHubRepository, GitHubAuditEntry } from "../gen/office/v1/office_pb";
+export type { GitHubConnectInput, GitHubPublishersInput } from "./github";

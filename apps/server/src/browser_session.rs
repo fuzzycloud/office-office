@@ -644,6 +644,7 @@ mod tests {
         )
         .unwrap();
         let service = Arc::new(OfficePreviewService {
+            github_app: None,
             actor: kathputli::spawn(actor, 128),
             closed: std::sync::atomic::AtomicBool::new(false),
             file_storage: None,

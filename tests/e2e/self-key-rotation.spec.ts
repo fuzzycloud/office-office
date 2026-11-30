@@ -338,6 +338,16 @@ test("own rotation receipt survives the next fresh workspace read failing503 and
 }) => {
 	const { member, token } = await aiAdmin(office);
 	await enter(page, token);
+	let setupReloaded = false;
+	await page.route(
+		"**/office.v1.OfficeService/GetSetupStatus",
+		async (route) => {
+			setupReloaded = true;
+			// Public setup metadata is unchanged by a same-member key transition.
+			// Losing that cached result must not hide a committed one-time receipt.
+			await route.abort("failed");
+		},
+	);
 	let failedRead = false;
 	await page.route(
 		"**/office.v1.OfficeService/GetWorkspace",
@@ -362,6 +372,9 @@ test("own rotation receipt survives the next fresh workspace read failing503 and
 		{ times: 1 },
 	);
 	const { secret, reveal } = await rotateOwn(page, token, member.id);
+	expect(setupReloaded, "self-rotation retains public setup metadata").toBe(
+		false,
+	);
 	await expect.poll(() => failedRead).toBe(true);
 	await expectCookieSession(page, office, member.id, token, secret);
 	await expect(

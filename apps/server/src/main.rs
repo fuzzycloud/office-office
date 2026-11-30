@@ -27,7 +27,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .unwrap_or_else(|_| "data/office-office.sqlite3".to_owned());
             OfficePreviewService::open(path).await?
         }
-        .with_file_storage_from_env()?,
+        .with_file_storage_from_env()?
+        .with_github_from_env()
+        .await?,
     );
     let connect = service.clone().register(ConnectRouter::new());
     let mcp_config = mcp::config(std::env::var("OFFICE_MCP_ALLOWED_HOSTS").ok().as_deref())?;
@@ -39,6 +41,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             !addr.ip().is_loopback(),
         ))
         .merge(office_server::files::router(service.clone()))
+        .merge(office_server::github::webhook::router(service.clone()))
         .nest_service("/rpc", connect.into_axum_service())
         .fallback_service(
             ServeDir::new("apps/web/dist").fallback(ServeFile::new("apps/web/dist/index.html")),

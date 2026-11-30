@@ -38,6 +38,9 @@ fn decode<T: DeserializeOwned>(json: &str) -> Result<T> {
 }
 fn event_parts(event: &Event) -> Result<(&'static str, String)> {
     Ok(match event {
+        Event::GitHubConnection(v) => ("github_connection", encode(v)?),
+        Event::GitHubAudit(v) => ("github_audit", encode(v)?),
+        Event::GitHubDelivery(v) => ("github_delivery", encode(v)?),
         Event::FeedEntry(v) => ("feed_entry", encode(v)?),
         Event::ProjectMessage(v) => ("project_message", encode(v)?),
         Event::ReportReview(v) => ("report_review", encode(v)?),
@@ -61,6 +64,9 @@ fn event_parts(event: &Event) -> Result<(&'static str, String)> {
 }
 fn parse_event(kind: &str, json: &str) -> Result<Event> {
     let event = match kind {
+        "github_connection" => Event::GitHubConnection(decode(json)?),
+        "github_audit" => Event::GitHubAudit(decode(json)?),
+        "github_delivery" => Event::GitHubDelivery(decode(json)?),
         "feed_entry" => Event::FeedEntry(decode(json)?),
         "project_message" => Event::ProjectMessage(decode(json)?),
         "report_review" => Event::ReportReview(decode(json)?),
@@ -83,6 +89,9 @@ fn parse_event(kind: &str, json: &str) -> Result<Event> {
         _ => bail!("unsupported event type: {kind}"),
     };
     let valid = match &event {
+        Event::GitHubConnection(v) => super::github::valid_connection(v),
+        Event::GitHubAudit(v) => super::github::valid_audit(v),
+        Event::GitHubDelivery(v) => super::github::valid_delivery(v),
         Event::FeedEntry(v) => super::activity::valid_entry(v),
         Event::ProjectMessage(v) => {
             !v.id.is_empty()

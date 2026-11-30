@@ -19,6 +19,7 @@ import { Button, Field } from "../ui/controls";
 import { Empty, Loading, Notice } from "../ui/feedback";
 import { TabPanel, Tabs } from "../ui/Tabs";
 import { BoardEditor, ProjectEditor, TaskEditor } from "./Editors";
+import GitHubConnection from "./GitHubConnection";
 import type { ProjectSearch } from "./search";
 import { TaskViews } from "./TaskViews";
 import "./projects.css";
@@ -50,6 +51,7 @@ export default function ProjectWorkspace({
 	const [projectDraft, setProjectDraft] = useState<Project | null>(null);
 	const [boardDraft, setBoardDraft] = useState<Board | null>(null);
 	const [taskDraft, setTaskDraft] = useState<Task | null>(null);
+	const [githubProject, setGithubProject] = useState("");
 	const [moving, setMoving] = useState(false);
 	const [moveError, setMoveError] = useState("");
 	const opener = useRef<HTMLElement | null>(null);
@@ -100,6 +102,9 @@ export default function ProjectWorkspace({
 		search.sourceKind === "project" && requestedProject?.id !== search.sourceId
 			? undefined
 			: requestedProject;
+	useEffect(() => {
+		setGithubProject((open) => (open === project?.id ? open : ""));
+	}, [project?.id]);
 	const boards = workspace.boards.filter((b) => b.projectId === project?.id);
 	const boardId =
 		search.boardId ??
@@ -330,15 +335,31 @@ export default function ProjectWorkspace({
 									{project.targetDate && ` · Target ${project.targetDate}`}
 								</p>
 							</div>
-							{canEdit && (
+							<div className="flex shrink-0 flex-wrap gap-2">
 								<Button
 									className="btn-ghost btn-sm"
-									onClick={() => setProjectDraft({ ...project })}
+									onClick={() => setGithubProject(project.id)}
 								>
-									Edit project
+									GitHub connection
 								</Button>
-							)}
+								{canEdit && (
+									<Button
+										className="btn-ghost btn-sm"
+										onClick={() => setProjectDraft({ ...project })}
+									>
+										Edit project
+									</Button>
+								)}
+							</div>
 						</header>
+						{githubProject === project.id && (
+							<GitHubConnection
+								key={`github:${project.id}`}
+								projectId={project.id}
+								workspace={workspace}
+								onClose={() => setGithubProject("")}
+							/>
+						)}
 						<div className="project-view-actions">
 							<Tabs
 								id="project-task-view"

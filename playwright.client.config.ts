@@ -13,6 +13,7 @@ export default defineConfig({
 		"social-search.spec.ts",
 		"auth-validation.spec.ts",
 		"settings-client.spec.ts",
+		"github-client.spec.ts",
 	],
 	fullyParallel: true,
 	workers: 1,

@@ -41,7 +41,11 @@ async function freePort(): Promise<number> {
 	return address.port;
 }
 
-export const test = base.extend<{ office: Office }>({
+export const test = base.extend<{
+	office: Office;
+	serverEnvironment: Record<string, string>;
+}>({
+	serverEnvironment: [{}, { option: true }],
 	page: async ({ page }, use, testInfo) => {
 		const errors: string[] = [];
 		page.on("pageerror", (error) => errors.push(error.message));
@@ -54,7 +58,7 @@ export const test = base.extend<{ office: Office }>({
 		}
 		expect(errors, "No uncaught browser exceptions").toEqual([]);
 	},
-	office: async ({ playwright }, use, testInfo) => {
+	office: async ({ playwright, serverEnvironment }, use, testInfo) => {
 		const url = `http://127.0.0.1:${await freePort()}`;
 		const logPath = testInfo.outputPath("server.log");
 		await mkdir(dirname(logPath), { recursive: true });
@@ -99,6 +103,7 @@ export const test = base.extend<{ office: Office }>({
 					OFFICE_DEMO_MODE: "false",
 					OFFICE_DATABASE_PATH: join(directory, "office.sqlite3"),
 					RUST_LOG: "warn",
+					...serverEnvironment,
 				},
 				stdio: ["ignore", "pipe", "pipe"],
 			});

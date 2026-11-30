@@ -171,3 +171,24 @@ login cookies retain their seven-day policy. No schema or database migration.
 **Deferred**: Refresh tokens, password reset and per-session revocation are not
 introduced. Lost rotation receipts cannot be recovered; another explicit rotation
 replaces keys and is never an automatic retry.
+
+## GitHub App connections and explicit external publishing grants — 2026-11-30
+
+**Decision:** Use a GitHub App with selected repositories, scoped transient
+installation tokens and server-only private files for App credentials. Admins
+manage connections; future issue publishing separately requires an explicit
+project/repository grant to an active member with project write permission.
+Humans and AI use the same actor policy. A grant acknowledges repository ID,
+visibility and exported title, description and state fields.
+
+**Reason:** Project editing authority must not silently authorize an external
+write or disclosure. Expected revisions, live provider verification and signed
+installation lifecycle events retire stale authorization. Connection, audit
+and delivery records use the existing atomic journal transaction; credentials
+remain outside public metadata. Disconnect/reconnect requires deliberate new
+grants. A default-off loopback test feature labels sample provider data and
+rejects mode changes before grant/dispatch authorization.
+
+**Deferred:** Issue mappings, inbound issue ingestion, outbound operation
+receipts/idempotency and synchronization controls are separate milestone issues.
+No live installation or completed synchronization is claimed by App setup.
