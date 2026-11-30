@@ -7,6 +7,7 @@ export type * from "./types";
 import { createActivityApi } from "./activity";
 import { createCustomersApi } from "./customers";
 import { createFilesApi } from "./files";
+import { createGitHubApi } from "./github";
 import { createProjectsApi } from "./projects";
 import { createReportsApi } from "./reports";
 import { createSocialApi } from "./social";
@@ -23,6 +24,7 @@ export function createOfficeClient(transport: Transport) {
 		...createReportsApi(client),
 		...createActivityApi(client),
 		...createFilesApi(client),
+		...createGitHubApi(client),
 		...createCustomersApi(client),
 		...createSocialApi(client),
 	};

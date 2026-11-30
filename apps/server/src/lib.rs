@@ -29,6 +29,7 @@ pub mod browser_session;
 mod conversations;
 mod demo;
 pub mod files;
+pub mod github;
 mod notifications;
 mod record_reads;
 mod revisions;
@@ -265,6 +266,9 @@ struct State {
     project_message_history: Vec<ProjectMessage>,
     report_review_history: Vec<ReportReview>,
     file_history: Vec<FileRecord>,
+    github_connections: Vec<GitHubConnection>,
+    github_audit: Vec<GitHubAuditEntry>,
+    github_deliveries: Vec<github::DeliveryRecord>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct DemoInitialized {
@@ -274,6 +278,9 @@ struct DemoInitialized {
 // Events contain workspace records, including personal notifications. Credentials and signing keys live off-log.
 #[derive(Clone)]
 enum Event {
+    GitHubConnection(GitHubConnection),
+    GitHubAudit(GitHubAuditEntry),
+    GitHubDelivery(github::DeliveryRecord),
     FeedEntry(ActivityEntry),
     ProjectMessage(ProjectMessage),
     ReportReview(ReportReview),
@@ -296,6 +303,7 @@ enum Event {
 }
 #[derive(Clone)]
 enum Edit {
+    GitHubConnection(GitHubConnection),
     ProjectMessage(ProjectMessage),
     ReportReview(ReportReview),
     DemoInitialized(DemoInitialized),
@@ -326,6 +334,7 @@ impl Aggregate<State, Edit, Event> for Projection {
     }
     fn execute(&self, _state: &State, command: &Edit) -> anyhow::Result<Vec<Event>> {
         Ok(vec![match command {
+            Edit::GitHubConnection(v) => Event::GitHubConnection(v.clone()),
             Edit::ProjectMessage(v) => Event::ProjectMessage(v.clone()),
             Edit::ReportReview(v) => Event::ReportReview(v.clone()),
             Edit::DemoInitialized(v) => Event::DemoInitialized(v.clone()),
@@ -345,6 +354,11 @@ impl Aggregate<State, Edit, Event> for Projection {
     }
     fn apply(&self, mut state: State, event: &Event) -> State {
         match event {
+            Event::GitHubConnection(v) => {
+                upsert(&mut state.github_connections, v.clone(), |x| &x.project_id)
+            }
+            Event::GitHubAudit(v) => state.github_audit.push(v.clone()),
+            Event::GitHubDelivery(v) => state.github_deliveries.push(v.clone()),
             Event::FeedEntry(v) => state.feed_entries.push(v.clone()),
             Event::ProjectMessage(v) => {
                 state.project_message_history.push(v.clone());
@@ -414,6 +428,10 @@ fn upsert<T>(items: &mut Vec<T>, value: T, key: impl Fn(&T) -> &String) {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "type", content = "data", rename_all = "snake_case")]
 pub enum EngineCommand {
+    ConnectGitHubRepository(ConnectGitHubRepositoryRequest),
+    SetGitHubPublishers(SetGitHubPublishersRequest),
+    DisconnectGitHubRepository(DisconnectGitHubRepositoryRequest),
+    RefreshGitHubConnection(RefreshGitHubConnectionRequest),
     SaveProjectMessage(SaveProjectMessageRequest),
     DeleteProjectMessage(DeleteProjectMessageRequest),
     CreateTaskFromMessage(CreateTaskFromMessageRequest),
@@ -439,6 +457,7 @@ pub enum EngineCommand {
 
 #[derive(Serialize, Deserialize)]
 pub enum EngineOutcome {
+    GitHubConnection(GitHubConnection),
     SaveProjectMessage(SaveProjectMessageResponse),
     DeleteProjectMessage(DeleteProjectMessageResponse),
     CreateTaskFromMessage(CreateTaskFromMessageResponse),
@@ -462,6 +481,42 @@ pub enum EngineOutcome {
 }
 
 enum Command {
+    GitHubLifecycle(github::Lifecycle, oneshot::Sender<Result<(), ConnectError>>),
+    AuthorizeGitHubPublish(
+        String,
+        String,
+        u32,
+        oneshot::Sender<Result<GitHubConnection, ConnectError>>,
+    ),
+    ConfigureGitHub(
+        Option<Arc<github::GitHubApp>>,
+        oneshot::Sender<Result<(), ConnectError>>,
+    ),
+    GitHubStatus(
+        String,
+        oneshot::Sender<Result<GetGitHubStatusResponse, ConnectError>>,
+    ),
+    GitHubInstallations(
+        String,
+        u32,
+        oneshot::Sender<Result<ListGitHubInstallationsResponse, ConnectError>>,
+    ),
+    GitHubRepositories(
+        String,
+        ListGitHubRepositoriesRequest,
+        oneshot::Sender<Result<ListGitHubRepositoriesResponse, ConnectError>>,
+    ),
+    GitHubConnection(
+        String,
+        String,
+        oneshot::Sender<Result<GetGitHubConnectionResponse, ConnectError>>,
+    ),
+    GitHubAudit(
+        String,
+        ListGitHubAuditRequest,
+        oneshot::Sender<Result<ListGitHubAuditResponse, ConnectError>>,
+    ),
+
     ResolveSource(
         String,
         ResolveSourceRequest,
@@ -643,6 +698,7 @@ struct WorkspaceActor {
     setup: bool,
     storage: Option<Arc<Mutex<storage::Storage>>>,
     closed: bool,
+    github_app: Option<Arc<github::GitHubApp>>,
 }
 struct ActorSnapshot {
     state: State,
@@ -833,6 +889,7 @@ impl WorkspaceActor {
         self.validate_notification_replay()?;
         self.validate_activity_replay()?;
         self.validate_conversations_replay()?;
+        self.validate_github_replay()?;
         ids.clear();
         for key in &self.state.agent_keys {
             ensure!(
@@ -894,6 +951,7 @@ impl WorkspaceActor {
             setup: false,
             storage: None,
             closed: false,
+            github_app: None,
         }
     }
     fn snapshot(&self) -> ActorSnapshot {
@@ -951,6 +1009,9 @@ impl WorkspaceActor {
     fn commit(&mut self, edit: Edit, actor: &str, summary: &str) {
         for event in Projection.execute(&self.state, &edit).expect("valid edit") {
             let name = match &event {
+                Event::GitHubConnection(_) => "github_connection_saved",
+                Event::GitHubAudit(_) => "github_audit_recorded",
+                Event::GitHubDelivery(_) => "github_delivery_recorded",
                 Event::FeedEntry(_) => "feed_entry_recorded",
                 Event::ProjectMessage(_) => "project_message_saved",
                 Event::ReportReview(_) => "report_review_saved",
@@ -2281,6 +2342,21 @@ impl WorkspaceActor {
     ) -> Result<EngineOutcome, ConnectError> {
         let token = token.to_owned();
         match command {
+            EngineCommand::ConnectGitHubRepository(v) => self
+                .connect_github(&token, v)
+                .await
+                .map(EngineOutcome::GitHubConnection),
+            EngineCommand::SetGitHubPublishers(v) => self
+                .set_github_publishers(&token, v)
+                .await
+                .map(EngineOutcome::GitHubConnection),
+            EngineCommand::DisconnectGitHubRepository(v) => self
+                .disconnect_github(&token, v)
+                .map(EngineOutcome::GitHubConnection),
+            EngineCommand::RefreshGitHubConnection(v) => self
+                .refresh_github(&token, v)
+                .await
+                .map(EngineOutcome::GitHubConnection),
             EngineCommand::SaveProjectMessage(v) => self
                 .user(&token)
                 .and_then(|actor| self.save_project_message_as(&actor, v))
@@ -2421,6 +2497,36 @@ impl Actor for WorkspaceActor {
     type Msg = Command;
     async fn handle(&mut self, message: Command) {
         match message {
+            Command::GitHubLifecycle(delivery, tx) => {
+                let before = self.snapshot();
+                let result = self.github_lifecycle(delivery);
+                let _ = tx.send(self.persist(before, result).await);
+            }
+            Command::AuthorizeGitHubPublish(token, project, revision, tx) => {
+                let _ = tx.send(
+                    self.authorize_github_publish(&token, &project, revision)
+                        .await,
+                );
+            }
+            Command::ConfigureGitHub(app, tx) => {
+                self.github_app = app;
+                let _ = tx.send(Ok(()));
+            }
+            Command::GitHubStatus(token, tx) => {
+                let _ = tx.send(self.github_status(&token));
+            }
+            Command::GitHubInstallations(token, page, tx) => {
+                let _ = tx.send(self.github_installations(&token, page).await);
+            }
+            Command::GitHubRepositories(token, request, tx) => {
+                let _ = tx.send(self.github_repositories(&token, request).await);
+            }
+            Command::GitHubConnection(token, project, tx) => {
+                let _ = tx.send(self.github_connection(&token, &project));
+            }
+            Command::GitHubAudit(token, request, tx) => {
+                let _ = tx.send(self.github_audit(&token, request));
+            }
             Command::GetNotification(token, id, tx) => {
                 let result = self
                     .user(&token)
@@ -2694,6 +2800,7 @@ pub struct OfficePreviewService {
     actor: ActorRef<Command>,
     closed: AtomicBool,
     file_storage: Option<Arc<dyn files::BlobStore>>,
+    github_app: Option<Arc<github::GitHubApp>>,
 }
 impl Default for OfficePreviewService {
     fn default() -> Self {
@@ -2706,6 +2813,7 @@ impl OfficePreviewService {
             actor: spawn(WorkspaceActor::new(), 128),
             closed: AtomicBool::new(false),
             file_storage: None,
+            github_app: None,
         }
     }
     pub async fn open(path: impl AsRef<Path>) -> anyhow::Result<Self> {
@@ -2779,6 +2887,7 @@ impl OfficePreviewService {
             actor: spawn(actor, 128),
             closed: AtomicBool::new(false),
             file_storage: None,
+            github_app: None,
         })
     }
     pub async fn close(&self) -> anyhow::Result<()> {
@@ -3054,6 +3163,146 @@ impl OfficePreviewService {
     }
 }
 impl OfficeService for OfficePreviewService {
+    async fn get_git_hub_status<'a>(
+        &'a self,
+        ctx: RequestContext,
+        _req: ServiceRequest<'_, GetGitHubStatusRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<GetGitHubStatusResponse> + Send + use<'a>> {
+        let token = bearer(&ctx)?;
+        Response::ok(self.ask(|tx| Command::GitHubStatus(token, tx)).await?)
+    }
+    async fn list_git_hub_installations<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, ListGitHubInstallationsRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<ListGitHubInstallationsResponse> + Send + use<'a>>
+    {
+        let token = bearer(&ctx)?;
+        Response::ok(
+            self.ask(|tx| Command::GitHubInstallations(token, req.page, tx))
+                .await?,
+        )
+    }
+    async fn list_git_hub_repositories<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, ListGitHubRepositoriesRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<ListGitHubRepositoriesResponse> + Send + use<'a>>
+    {
+        let token = bearer(&ctx)?;
+        Response::ok(
+            self.ask(|tx| Command::GitHubRepositories(token, req.to_owned_message(), tx))
+                .await?,
+        )
+    }
+    async fn get_git_hub_connection<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, GetGitHubConnectionRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<GetGitHubConnectionResponse> + Send + use<'a>>
+    {
+        let token = bearer(&ctx)?;
+        Response::ok(
+            self.ask(|tx| Command::GitHubConnection(token, req.project_id.to_string(), tx))
+                .await?,
+        )
+    }
+    async fn list_git_hub_audit<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, ListGitHubAuditRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<ListGitHubAuditResponse> + Send + use<'a>> {
+        let token = bearer(&ctx)?;
+        Response::ok(
+            self.ask(|tx| Command::GitHubAudit(token, req.to_owned_message(), tx))
+                .await?,
+        )
+    }
+    async fn connect_git_hub_repository<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, ConnectGitHubRepositoryRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<ConnectGitHubRepositoryResponse> + Send + use<'a>>
+    {
+        let token = bearer(&ctx)?;
+        let EngineOutcome::GitHubConnection(connection) = self
+            .execute(
+                &token,
+                EngineCommand::ConnectGitHubRepository(req.to_owned_message()),
+            )
+            .await?
+        else {
+            unreachable!()
+        };
+        Response::ok(ConnectGitHubRepositoryResponse {
+            connection: Some(connection).into(),
+            ..Default::default()
+        })
+    }
+    async fn set_git_hub_publishers<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, SetGitHubPublishersRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<SetGitHubPublishersResponse> + Send + use<'a>>
+    {
+        let token = bearer(&ctx)?;
+        let EngineOutcome::GitHubConnection(connection) = self
+            .execute(
+                &token,
+                EngineCommand::SetGitHubPublishers(req.to_owned_message()),
+            )
+            .await?
+        else {
+            unreachable!()
+        };
+        Response::ok(SetGitHubPublishersResponse {
+            connection: Some(connection).into(),
+            ..Default::default()
+        })
+    }
+    async fn disconnect_git_hub_repository<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, DisconnectGitHubRepositoryRequest>,
+    ) -> ServiceResult<
+        impl connectrpc::Encodable<DisconnectGitHubRepositoryResponse> + Send + use<'a>,
+    > {
+        let token = bearer(&ctx)?;
+        let EngineOutcome::GitHubConnection(connection) = self
+            .execute(
+                &token,
+                EngineCommand::DisconnectGitHubRepository(req.to_owned_message()),
+            )
+            .await?
+        else {
+            unreachable!()
+        };
+        Response::ok(DisconnectGitHubRepositoryResponse {
+            connection: Some(connection).into(),
+            ..Default::default()
+        })
+    }
+    async fn refresh_git_hub_connection<'a>(
+        &'a self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, RefreshGitHubConnectionRequest>,
+    ) -> ServiceResult<impl connectrpc::Encodable<RefreshGitHubConnectionResponse> + Send + use<'a>>
+    {
+        let token = bearer(&ctx)?;
+        let EngineOutcome::GitHubConnection(connection) = self
+            .execute(
+                &token,
+                EngineCommand::RefreshGitHubConnection(req.to_owned_message()),
+            )
+            .await?
+        else {
+            unreachable!()
+        };
+        Response::ok(RefreshGitHubConnectionResponse {
+            connection: Some(connection).into(),
+            ..Default::default()
+        })
+    }
     async fn get_setup_status<'a>(
         &'a self,
         _ctx: RequestContext,

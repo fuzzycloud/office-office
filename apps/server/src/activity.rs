@@ -113,6 +113,15 @@ impl WorkspaceActor {
         public_profile: bool,
     ) {
         let (module, kind, source_id, revision, project_id, admin_only, unchanged) = match &edit {
+            Edit::GitHubConnection(v) => (
+                "projects",
+                "github_connection_changed",
+                v.project_id.clone(),
+                v.revision,
+                v.project_id.clone(),
+                false,
+                self.state.github_connections.iter().any(|x| x == v),
+            ),
             Edit::DemoInitialized(_) => (
                 "settings",
                 "sample_initialized",
@@ -294,7 +303,11 @@ impl WorkspaceActor {
             }
             return;
         }
-        let source_kind = kind.strip_suffix("_saved").unwrap_or("");
+        let source_kind = if matches!(&edit, Edit::GitHubConnection(_)) {
+            "project"
+        } else {
+            kind.strip_suffix("_saved").unwrap_or("")
+        };
         let entry = ActivityEntry {
             module: module.into(),
             kind: kind.into(),

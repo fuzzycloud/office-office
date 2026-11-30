@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	Link,
-	useMatches,
 	useBlocker,
+	useMatches,
 	useNavigate,
 	useSearch,
 } from "@tanstack/react-router";
@@ -28,8 +28,8 @@ import {
 import {
 	beginCredentialTransition,
 	endCredentialTransition,
-	rotateOwnBrowserKey,
 	requireCurrentSession,
+	rotateOwnBrowserKey,
 	sessionIdentity,
 } from "./api/browser";
 import AuthScreen from "./auth/AuthPage";
@@ -285,7 +285,10 @@ export default function App() {
 					principalId: memberId,
 				});
 				queryClient.removeQueries({
-					predicate: (query) => query.queryKey[0] !== "workspace",
+					// Setup is public and unchanged by this same-member transition.
+					// Evicting its active query can hide the receipt behind setup loading.
+					predicate: (query) =>
+						query.queryKey[0] !== "workspace" && query.queryKey[0] !== "setup",
 				});
 			} else {
 				queryClient.clear();

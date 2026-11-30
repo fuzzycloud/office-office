@@ -130,7 +130,7 @@ Authentication and authorization apply at the RPC layer. Human JWTs expire after
 
 Legacy `Member.access`, `AgentKey.scopes` and request scope fields remain wire/event compatible but no longer constrain authorization. Role-only access intentionally replaces that older policy. Existing v0.3 member-bound keys use current roles; v0.2 creator-bound keys remain invalid. Review roles before upgrading, especially where older scoped keys restricted a broad role.
 
-The social queue saves plans but has no posting adapter. Social OAuth, external posting and invitations are unavailable. Business integrations such as Zoho remain read-only by default. Any future narrow write action needs its own permission, idempotency key, provider receipt and audit record. Provider credentials are not currently stored. Never forward provider secrets to agents.
+The social queue saves plans but has no posting adapter. Social OAuth, external posting and invitations are unavailable. Business integrations such as Zoho remain read-only by default. Any future narrow write action needs its own permission, idempotency key, provider receipt and audit record. GitHub App credentials live in separate protected server files, with transient scoped tokens; provider credentials are never part of workspace events. Never forward provider secrets to agents.
 
 Runtime conversations, messaging-channel integrations and execution belong to external clients/runtimes; Hermes is used for those integrations in our own setup. The public application does not require Hermes. MCP initial tools read role-authorized workspace records, save boards/tasks/reports, and expose Admin-only AI provisioning/key rotation; agents never read storage directly.
 
@@ -229,3 +229,21 @@ response. It checks the returned task/message link before clearing the form;
 editing an attempted conversion requires cancel and reopening the source. This
 uses the existing durable conversion command and adds no execution or provider
 actions.
+
+## GitHub App connections and publishing permissions
+
+`apps/server/src/github/` owns private App authentication, repository discovery,
+connection validation, actor operations and signed installation lifecycle
+webhooks. The additive shared RPCs expose public metadata only. Connection,
+audit and delivery-deduplication events commit atomically through the existing
+actor/SQLite journal; credentials do not enter those events or the projection.
+The Projects connection dialog uses named domain client functions.
+
+Connection management requires Admin authority. A separate explicit project
+connection grant names active members with project write permission; an Admin
+is not implicitly a publisher. The internal dispatch authorization function
+checks current identity, revision, grant, repository access and visibility
+before future issue writes. Disconnect and observed lifecycle changes clear
+grants. This is an external-action boundary, not a general project ACL.
+Issue linking, inbound issues, outbound operations and retry handling remain
+issues 23–26. See [operator setup, permissions and recovery](github-integration.md).

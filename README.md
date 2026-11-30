@@ -14,7 +14,7 @@ The initial durable workspace is empty. Bootstrap creates the first administrato
 
 On the first-admin screen, optionally select **Start with sample office data**. The server runs an explicit starter scenario through the same typed commands, validation, permissions, actor and events as normal writes. It creates labeled sample teammates, customers, a project with boards and tasks, a research report, and a disconnected social channel with a draft post. The administrator chooses their own password; sample teammates have no shared login credentials. Bootstrap and the complete scenario commit atomically.
 
-This is optional starter content for testing and exploring the app. With normal SQLite storage the samples survive restarts and remain ordinary editable records. `OFFICE_DEMO_MODE=true` instead selects temporary in-memory storage and preselects the sample option on registration; the choice can still be unchecked. No mode sends posts, invitations or provider requests. A non-loopback `ADDR` separately requires `OFFICE_ALLOW_REMOTE=true`; protect the initial setup behind a private ingress.
+This is optional starter content for testing and exploring the app. With normal SQLite storage the samples survive restarts and remain ordinary editable records. `OFFICE_DEMO_MODE=true` instead selects temporary in-memory storage and preselects the sample option on registration; the choice can still be unchecked. Creating samples never sends posts, invitations or provider requests. Explicit GitHub connection actions can contact GitHub when the operator configures an App; see [GitHub App setup](docs/github-integration.md). A non-loopback `ADDR` separately requires `OFFICE_ALLOW_REMOTE=true`; protect the initial setup behind a private ingress.
 
 ## Run locally
 
@@ -102,7 +102,7 @@ Connect an MCP client such as Hermes to `http://127.0.0.1:8080/mcp` using Stream
 
 ## Storage and limits
 
-The database is the source of truth for the event log, password hashes, AI key digests, setup state and JWT signing key. The signing key is private to the database file, so protect and back up the database as a unit. No provider secrets are stored yet. Durable storage does not provide data retention controls, export, rate limiting, audited provider operations or a verified backup restore.
+The database is the source of truth for the event log, password hashes, AI key digests, setup state and JWT signing key. The signing key is private to the database file, so protect and back up the database as a unit. GitHub App secrets stay in separate protected operator files and transient server memory. Durable storage does not provide data retention controls, export, rate limiting or a verified backup restore; GitHub connection changes have their own secret-free audit records.
 
 See [storage and recovery](docs/storage.md) for the database lifecycle and opt-in Litestream setup. This source revision bundles pinned Litestream 0.5.17; replication is disabled unless explicitly enabled. The previously published v0.4.0 image predates this integration. An isolated S3-compatible upload/restore drill has passed with SQLite integrity verification; deployment migration is still a separate operator step. This is not high availability. Restore and validate a copy before relying on recovery. Never run multiple server processes against the same database.
 

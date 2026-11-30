@@ -20,6 +20,15 @@ export type * from "./api/types";
 
 import { browserOfficeClient } from "./api/browser";
 export const {
+	getGitHubStatus,
+	listGitHubInstallations,
+	listGitHubRepositories,
+	getGitHubConnection,
+	connectGitHubRepository,
+	setGitHubPublishers,
+	disconnectGitHubRepository,
+	refreshGitHubConnection,
+	listGitHubAudit,
 	getSetupStatus,
 	getWorkspace,
 	saveSettings,

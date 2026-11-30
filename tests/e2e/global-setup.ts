@@ -15,8 +15,19 @@ export default function globalSetup() {
 		cwd: repositoryRoot,
 		stdio: "inherit",
 	});
-	execFileSync("cargo", ["build", "--locked", "-p", "office-server"], {
-		cwd: repositoryRoot,
-		stdio: "inherit",
-	});
+	execFileSync(
+		"cargo",
+		[
+			"build",
+			"--locked",
+			"-p",
+			"office-server",
+			"--features",
+			"github-test-api",
+		],
+		{
+			cwd: repositoryRoot,
+			stdio: "inherit",
+		},
+	);
 }

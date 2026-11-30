@@ -48,6 +48,18 @@ service OfficeService {
   rpc RotateAgentKey(RotateAgentKeyRequest) returns (RotateAgentKeyResponse);
   rpc SavePost(SavePostRequest) returns (SavePostResponse);
   rpc SaveSettings(SaveSettingsRequest) returns (SaveSettingsResponse);
+  // GitHub App configuration reports only public setup details, never credentials.
+  rpc GetGitHubStatus(GetGitHubStatusRequest) returns (GetGitHubStatusResponse);
+  rpc ListGitHubInstallations(ListGitHubInstallationsRequest) returns (ListGitHubInstallationsResponse);
+  rpc ListGitHubRepositories(ListGitHubRepositoriesRequest) returns (ListGitHubRepositoriesResponse);
+  rpc GetGitHubConnection(GetGitHubConnectionRequest) returns (GetGitHubConnectionResponse);
+  rpc ConnectGitHubRepository(ConnectGitHubRepositoryRequest) returns (ConnectGitHubRepositoryResponse);
+  // Publisher grants are scoped to this project's configured GitHub connection; they do not
+  // create or imply general project ACLs.
+  rpc SetGitHubPublishers(SetGitHubPublishersRequest) returns (SetGitHubPublishersResponse);
+  rpc DisconnectGitHubRepository(DisconnectGitHubRepositoryRequest) returns (DisconnectGitHubRepositoryResponse);
+  rpc RefreshGitHubConnection(RefreshGitHubConnectionRequest) returns (RefreshGitHubConnectionResponse);
+  rpc ListGitHubAudit(ListGitHubAuditRequest) returns (ListGitHubAuditResponse);
 }
 
 message GetSetupStatusRequest {}
@@ -425,3 +437,91 @@ message PollActivityResponse { repeated ActivityEntry entries = 1; string next_c
 
 message ResolveSourceRequest { string kind = 1; string id = 2; uint32 revision = 3; }
 message ResolveSourceResponse { string kind = 1; string id = 2; uint32 revision = 3; string project_id = 4; string task_id = 5; string report_id = 6; string module = 7; uint32 report_revision = 8; }
+
+// Public GitHub App setup state. Credential material is never part of an RPC DTO.
+message GetGitHubStatusRequest {}
+message GetGitHubStatusResponse {
+  bool configured = 1;
+  string install_url = 2;
+  string webhook_path = 3;
+  repeated string outbound_fields = 4;
+  string disclosure = 5;
+  bool sample_provider = 6;
+}
+message ListGitHubInstallationsRequest { uint32 page = 1; }
+message ListGitHubInstallationsResponse { repeated GitHubInstallation installations = 1; uint32 next_page = 2; }
+message ListGitHubRepositoriesRequest { uint64 installation_id = 1; uint32 page = 2; }
+message ListGitHubRepositoriesResponse { repeated GitHubRepository repositories = 1; uint32 next_page = 2; }
+message GetGitHubConnectionRequest { string project_id = 1; }
+message GetGitHubConnectionResponse { GitHubConnection connection = 1; }
+message ConnectGitHubRepositoryRequest {
+  string project_id = 1;
+  uint64 installation_id = 2;
+  uint64 repository_id = 3;
+  uint32 expected_revision = 4;
+}
+message ConnectGitHubRepositoryResponse { GitHubConnection connection = 1; }
+message SetGitHubPublishersResponse { GitHubConnection connection = 1; }
+message DisconnectGitHubRepositoryResponse { GitHubConnection connection = 1; }
+message RefreshGitHubConnectionResponse { GitHubConnection connection = 1; }
+message SetGitHubPublishersRequest {
+  string project_id = 1;
+  uint32 expected_revision = 2;
+  repeated string member_ids = 3;
+  uint64 repository_id = 4;
+  string visibility = 5;
+  repeated string outbound_fields = 6;
+}
+message DisconnectGitHubRepositoryRequest { string project_id = 1; uint32 expected_revision = 2; }
+message RefreshGitHubConnectionRequest { string project_id = 1; uint32 expected_revision = 2; }
+message ListGitHubAuditRequest { string project_id = 1; uint32 page_size = 2; uint32 offset = 3; }
+message ListGitHubAuditResponse { repeated GitHubAuditEntry entries = 1; uint32 total_count = 2; uint32 next_offset = 3; }
+
+message GitHubInstallation {
+  uint64 id = 1;
+  uint64 account_id = 2;
+  string account_login = 3;
+  string account_type = 4;
+  string repository_selection = 5;
+  string issues_permission = 6;
+  bool suspended = 7;
+  uint64 app_id = 8;
+}
+message GitHubRepository {
+  uint64 id = 1;
+  string full_name = 2;
+  string visibility = 3;
+  string html_url = 4;
+  bool has_issues = 5;
+  bool archived = 6;
+  bool disabled = 7;
+}
+// Connection state is project-scoped and contains provider metadata only, never credentials.
+// This association does not establish general authorization over the project.
+message GitHubConnection {
+  string project_id = 1;
+  GitHubInstallation installation = 2;
+  GitHubRepository repository = 3;
+  string status = 4;
+  repeated string publisher_ids = 5;
+  uint32 revision = 6;
+  int64 checked_at = 7;
+  string updated_by = 8;
+  repeated string outbound_fields = 9;
+  bool sample = 10;
+}
+// Secret-free provider audit record; outcomes and provider identifiers must be sanitized.
+message GitHubAuditEntry {
+  string id = 1;
+  string project_id = 2;
+  string actor_id = 3;
+  string actor_kind = 4;
+  string action = 5;
+  string outcome = 6;
+  uint64 installation_id = 7;
+  uint64 repository_id = 8;
+  uint32 connection_revision = 9;
+  int64 occurred_at = 10;
+  uint32 provider_status = 11;
+  string provider_request_id = 12;
+}
